@@ -1,5 +1,9 @@
 # Validation scope and source preparation
 
+## Port.19 — 2026-12-03
+
+All 302 automated tests passed with Java 8 on Windows, including purchase total cache invalidation, search pagination, catalog changes and exact peer version checks. The packaged JAR passed `verifyReleaseArtifact`. In-game and multiplayer checks are pending.
+
 ## Port.18 (Phase 1 + Phase 2) — 2026-11-19
 
 - Java 8 compilation, full JUnit test execution, reobfuscation, release packaging

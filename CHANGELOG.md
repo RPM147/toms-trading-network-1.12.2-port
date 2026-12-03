@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4-port.19 — Purchase totals and directory search (2026-12-03)
+
+- Local and remote trade screens reuse the formatted payment and delivery totals until the offer or batch changes.
+- The All tab reuses recent search results across pages. Catalog changes invalidate the matches, and each request refreshes favorite flags and machine status.
+
 ## 0.3.4-port.18 — Stabilization, localization, UX & query refinements (2026-11-19)
 
 ### Phase 2 (2026-11-19)
