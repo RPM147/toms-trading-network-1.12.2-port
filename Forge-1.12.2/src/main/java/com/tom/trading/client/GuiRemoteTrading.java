@@ -149,10 +149,7 @@ public final class GuiRemoteTrading extends GuiContainer {
             itemRender.renderItemOverlayIntoGUI(fontRenderer, item, definitionX(slot), 35, Integer.toString(machine.view.quantities[slot]));
         }
         RenderHelper.disableStandardItemLighting();
-        PurchaseTotals totals = totalsCache.snapshot(machine.view, batch.getText());
-        fontRenderer.drawString(PurchaseTotalsDisplay.compact(totals, false), 8, PurchaseTotalsDisplay.ROW_Y, 4210752);
-        fontRenderer.drawString(PurchaseTotalsDisplay.compact(totals, true), 98, PurchaseTotalsDisplay.ROW_Y, 4210752);
-        fontRenderer.drawString("F1", 82, PurchaseTotalsDisplay.ROW_Y, 0x555555);
+        totalsCache.drawRow(fontRenderer, machine.view, batch.getText());
     }
     @Override public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground(); super.drawScreen(mouseX, mouseY, partialTicks);

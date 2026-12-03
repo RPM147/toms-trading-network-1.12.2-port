@@ -381,10 +381,7 @@ public final class GuiMachine extends GuiContainer {
         }
         RenderHelper.disableStandardItemLighting();
         if (!machine.configuration && batchField != null) {
-            PurchaseTotals totals = totalsCache.snapshot(machine.view, batchField.getText());
-            fontRenderer.drawString(PurchaseTotalsDisplay.compact(totals, false), 8, PurchaseTotalsDisplay.ROW_Y, 4210752);
-            fontRenderer.drawString(PurchaseTotalsDisplay.compact(totals, true), 98, PurchaseTotalsDisplay.ROW_Y, 4210752);
-            fontRenderer.drawString("F1", 82, PurchaseTotalsDisplay.ROW_Y, 0x555555);
+            totalsCache.drawRow(fontRenderer, machine.view, batchField.getText());
         }
     }
 

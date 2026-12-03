@@ -97,6 +97,15 @@ final class PurchaseTotalsDisplay {
         private long cachedRevision;
         private String cachedBatch;
         private PurchaseTotals cached;
+        private String paymentLabel;
+        private String deliveryLabel;
+
+        void drawRow(FontRenderer font, MachineView view, String batch) {
+            snapshot(view, batch);
+            font.drawString(paymentLabel, 8, ROW_Y, 4210752);
+            font.drawString(deliveryLabel, 98, ROW_Y, 4210752);
+            font.drawString("F1", 82, ROW_Y, 0x555555);
+        }
 
         PurchaseTotals snapshot(MachineView view, String batch) {
             if (cached != null && cachedView == view && cachedRevision == view.offerRevision
@@ -104,6 +113,8 @@ final class PurchaseTotalsDisplay {
                 return cached;
             }
             cached = PurchaseTotalsDisplay.snapshot(view, batch);
+            paymentLabel = compact(cached, false);
+            deliveryLabel = compact(cached, true);
             cachedView = view;
             cachedRevision = view.offerRevision;
             cachedBatch = batch;
