@@ -11,6 +11,11 @@ public final class DirectoryPager {
     public static final long TIMEOUT_NANOS = 10_000_000_000L;
     private final MachineDirectoryData data;
     private final LinkedHashMap<UUID, Job> jobs = new LinkedHashMap<>();
+    // Only public ALL-tab matches are shared. Row status and favorite flags are built for each request.
+    private static final int MAX_SEARCHES = 16, MAX_CACHED_MATCHES = 1024;
+    private final LinkedHashMap<String, List<MachineDirectoryEntry>> searches =
+            new LinkedHashMap<>(MAX_SEARCHES, 0.75f, true);
+    private long searchRevision;
 
     DirectoryPager(MachineDirectoryData data) { this.data = data; }
     public int pendingCount() { return jobs.size(); }
@@ -28,6 +33,10 @@ public final class DirectoryPager {
         if (jobs.size() >= MAX_JOBS) { answer.accept(error(query, DirectoryPage.Result.BUSY)); return; }
         if (favorites.size() > PlayerFavorites.MAX_FAVORITES || favorites.contains(null))
             throw new IllegalArgumentException("Invalid favorite snapshot");
+        if (searchRevision != data.getRevision()) {
+            searches.clear();
+            searchRevision = data.getRevision();
+        }
         jobs.put(player, new Job(query, favorites, now, active, answer));
     }
     public void cancel(UUID player) { jobs.remove(player); }
@@ -48,17 +57,32 @@ public final class DirectoryPager {
             int allowance = Math.min(SLICE, RECORDS_PER_TICK - visited);
             while (allowance-- > 0 && !job.pageComplete() && job.entries.hasNext()) {
                 MachineDirectoryEntry entry = job.entries.next(); visited++;
+                if (job.cachedTotal >= 0) {
+                    job.rows.add(row(entry, registeredDimension, job.favorites.contains(entry.machineId)));
+                    continue;
+                }
                 if ((job.query.tab == DirectoryTab.ECONOMY && !data.isSpecial(entry.machineId))
                         || (job.query.tab == DirectoryTab.FAVORITES && !job.favorites.contains(entry.machineId))
                         || !entry.matchesSearch(job.search)) continue;
                 int matchingIndex = job.total++;
+                if (job.matches != null) {
+                    if (job.matches.size() == MAX_CACHED_MATCHES) job.matches = null;
+                    else job.matches.add(entry);
+                }
                 if (matchingIndex >= job.query.page * DirectoryQuery.PAGE_SIZE && job.rows.size() < DirectoryQuery.PAGE_SIZE)
                     job.rows.add(row(entry, registeredDimension, job.favorites.contains(entry.machineId)));
             }
-            if (!job.pageComplete() && job.entries.hasNext()) jobs.put(player, job);
-            else if (job.query.page > 0 && job.rows.isEmpty()) job.answer.accept(error(job.query, DirectoryPage.Result.STALE));
+            if (!job.pageComplete() && job.entries.hasNext()) {
+                jobs.put(player, job);
+                continue;
+            }
+            if (job.matches != null) {
+                searches.put(job.search, job.matches);
+                if (searches.size() > MAX_SEARCHES) searches.remove(searches.keySet().iterator().next());
+            }
+            if (job.query.page > 0 && job.rows.isEmpty()) job.answer.accept(error(job.query, DirectoryPage.Result.STALE));
             else job.answer.accept(new DirectoryPage(job.query, DirectoryPage.Result.OK, data.getWorldId(), job.revision,
-                    job.unfiltered() ? data.size() : job.total, data.isBackfillComplete(), job.rows));
+                    job.resultTotal(), data.isBackfillComplete(), job.rows));
         }
         return visited;
     }
@@ -85,13 +109,24 @@ public final class DirectoryPager {
         final Consumer<DirectoryPage> answer;
         final List<DirectoryPage.Row> rows = new ArrayList<>();
         final Set<UUID> favorites;
+        final int cachedTotal;
+        List<MachineDirectoryEntry> matches;
         int total;
         Job(DirectoryQuery query, Set<UUID> favorites, long now, BooleanSupplier active, Consumer<DirectoryPage> answer) {
             this.query = query; started = now; revision = data.getRevision(); search = DirectoryText.fold(query.search);
             this.favorites = Collections.unmodifiableSet(new HashSet<>(favorites));
-            if (query.tab == DirectoryTab.ECONOMY) entries = data.orderedSpecialRecords();
+            boolean cacheable = query.tab == DirectoryTab.ALL && !search.isEmpty();
+            List<MachineDirectoryEntry> cached = cacheable ? searches.get(search) : null;
+            cachedTotal = cached == null ? -1 : cached.size();
+            if (cached != null) {
+                int from = Math.min(query.page * DirectoryQuery.PAGE_SIZE, cachedTotal);
+                entries = cached.subList(from, Math.min(from + DirectoryQuery.PAGE_SIZE, cachedTotal)).iterator();
+            } else if (query.tab == DirectoryTab.ECONOMY) entries = data.orderedSpecialRecords();
             else if (query.tab == DirectoryTab.FAVORITES) entries = data.orderedRecordsFor(this.favorites);
-            else entries = data.orderedRecords();
+            else {
+                entries = data.orderedRecords();
+                if (cacheable) matches = new ArrayList<>();
+            }
             this.active = active; this.answer = answer;
         }
         boolean pageComplete() {
@@ -99,5 +134,9 @@ public final class DirectoryPager {
             return unfiltered() && total >= Math.min(data.size(), (query.page + 1) * DirectoryQuery.PAGE_SIZE);
         }
         boolean unfiltered() { return search.isEmpty() && query.tab == DirectoryTab.ALL; }
+        int resultTotal() {
+            if (cachedTotal >= 0) return cachedTotal;
+            return unfiltered() ? data.size() : total;
+        }
     }
 }

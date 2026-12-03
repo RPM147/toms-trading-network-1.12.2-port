@@ -40,6 +40,36 @@ public class DirectoryPagerTest {
         DirectoryPage zero = execute(empty, query(empty, 0, ""));
         assertEquals(0, zero.total); assertEquals(1, zero.pageCount());
     }
+    @Test public void cachedSearchPagesOnlyVisitVisibleMatchesAndBuildFreshRowFlags() {
+        MachineDirectoryData data = data(123);
+        assertEquals(123, execute(data, query(data, 0, "shop")).total);
+        MachineDirectoryEntry firstOnPage = data.get(new MachineAddress(0, 50, 64, 0));
+        List<DirectoryPage> answers = new ArrayList<>();
+        data.pager().submit(UUID.randomUUID(), query(data, 1, "SHOP"),
+                Collections.singleton(firstOnPage.machineId), NOW, () -> true, answers::add);
+        assertEquals(50, data.pager().tick(NOW, dimension -> false));
+        DirectoryPage page = answers.get(0);
+        assertEquals(123, page.total);
+        assertEquals(firstOnPage.address, page.rows.get(0).entry.address);
+        assertTrue(page.rows.get(0).favorite);
+        assertFalse(page.rows.get(1).favorite);
+        assertEquals(DirectoryPage.State.REMOVED_DIMENSION, page.rows.get(0).state);
+        assertEquals(DirectoryPage.Result.STALE, execute(data, query(data, 3, "shop")).result);
+
+        data.removeVerified(firstOnPage.address);
+        page = execute(data, query(data, 1, "shop"));
+        assertEquals(122, page.total);
+        assertEquals(51, page.rows.get(0).entry.address.x);
+    }
+
+    @Test public void oversizedSearchResultsNeverReturnATruncatedCachedPage() {
+        MachineDirectoryData data = data(1100);
+        assertEquals(1100, execute(data, query(data, 0, "shop")).total);
+        DirectoryPage last = execute(data, query(data, 21, "shop"));
+        assertEquals(1100, last.total);
+        assertEquals(1099, last.rows.get(49).entry.address.x);
+    }
+
     @Test public void normalizedNameAndOwnerSearchDoesNotMergeDuplicateNicknames() {
         MachineDirectoryData data = data(0);
         data.observe(entry(0, "İPEK", "Demir Dükkânı")); data.observe(entry(1, "İpek", "Altın"));
