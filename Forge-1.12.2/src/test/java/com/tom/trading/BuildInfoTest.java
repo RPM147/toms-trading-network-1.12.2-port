@@ -33,6 +33,7 @@ public class BuildInfoTest {
             org.junit.Assert.assertFalse(mod.acceptsPeer(java.util.Collections.singletonMap(BuildInfo.MOD_ID, "0.3.4-port.17"), side));
             org.junit.Assert.assertFalse(mod.acceptsPeer(java.util.Collections.singletonMap(BuildInfo.MOD_ID, "0.3.4-port.18-dev"), side));
             org.junit.Assert.assertFalse(mod.acceptsPeer(java.util.Collections.singletonMap(BuildInfo.MOD_ID, "0.3.4-port.18"), side));
+            org.junit.Assert.assertFalse(mod.acceptsPeer(java.util.Collections.singletonMap(BuildInfo.MOD_ID, "0.3.4-port.19"), side));
             org.junit.Assert.assertFalse(mod.acceptsPeer(java.util.Collections.emptyMap(), side));
         }
     }

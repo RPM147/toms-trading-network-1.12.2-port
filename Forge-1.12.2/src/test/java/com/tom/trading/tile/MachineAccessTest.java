@@ -7,6 +7,8 @@ import com.tom.trading.container.MachineGuiHandler;
 import com.tom.trading.event.CommonEvents;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
@@ -26,6 +28,7 @@ import net.minecraft.util.NonNullList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProviderSurface;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.storage.WorldInfo;
 import net.minecraftforge.event.world.BlockEvent;
@@ -172,6 +175,41 @@ public class MachineAccessTest {
         assertEquals(before, tile.writePortData(new NBTTagCompound()));
     }
 
+    @Test public void bossesCannotDestroyTheMachine() {
+        BlockVendingMachine block = new BlockVendingMachine();
+        IBlockState state = block.getDefaultState();
+        assertFalse(block.canEntityDestroy(state, world, POSITION, new EntityWither(world)));
+        assertFalse(block.canEntityDestroy(state, world, POSITION, new EntityDragon(world)));
+    }
+
+    @Test public void turningTheBlockInARealChunkKeepsTheMachineAndItsContents() {
+        BlockVendingMachine block = new BlockVendingMachine();
+        IBlockState north = block.getDefaultState();
+        IBlockState east = north.withProperty(BlockVendingMachine.FACING, EnumFacing.EAST);
+        Chunk chunk = new Chunk(world, 0, 0);
+        world.chunk = chunk;
+        chunk.markLoaded(true); // Unloaded chunks ignore tile removal and would hide the data loss.
+        chunk.setBlockState(POSITION, north);
+        chunk.addTileEntity(POSITION, tile);
+        NBTTagCompound before = tile.writePortData(new NBTTagCompound());
+
+        assertSame(north, chunk.setBlockState(POSITION, east));
+
+        assertSame(east, chunk.getBlockState(POSITION));
+        assertSame(tile, chunk.getTileEntity(POSITION, Chunk.EnumCreateEntityType.CHECK));
+        assertFalse(tile.isInvalid());
+        assertEquals(before, tile.writePortData(new NBTTagCompound()));
+        // A different block must still replace the tile, or it would be left behind after a break.
+        assertTrue(tile.shouldRefresh(world, POSITION, east, Blocks.AIR.getDefaultState()));
+    }
+
+    @Test public void wrenchesCannotTurnTheMachine() {
+        BlockVendingMachine block = new BlockVendingMachine();
+        world.state = block.getDefaultState();
+        assertNull(block.getValidRotations(world, POSITION));
+        for (EnumFacing axis : EnumFacing.values()) assertFalse(block.rotateBlock(world, POSITION, axis));
+    }
+
     @Test public void quarantinedBreakEventWithNullPlayerCancelsWithoutThrowing() {
         NBTTagCompound tag = tile.writePortData(new NBTTagCompound());
         tag.getCompoundTag("AutomationTransfer").setBoolean("Quarantined", true);
@@ -214,12 +252,15 @@ public class MachineAccessTest {
 
     private static final class TestWorld extends World {
         private TileVendingMachine machine;
+        private IBlockState state = Blocks.AIR.getDefaultState();
+        private Chunk chunk;
         TestWorld() { super(null, new WorldInfo(new NBTTagCompound()), new WorldProviderSurface(), new Profiler(), false); }
         @Override protected IChunkProvider createChunkProvider() { return null; }
         @Override protected boolean isChunkLoaded(int x, int z, boolean allowEmpty) { return true; }
+        @Override public Chunk getChunk(int x, int z) { return chunk; }
         @Override public BlockPos getSpawnPoint() { return POSITION; }
         @Override public TileEntity getTileEntity(BlockPos position) { return POSITION.equals(position) ? machine : null; }
-        @Override public IBlockState getBlockState(BlockPos position) { return Blocks.AIR.getDefaultState(); }
+        @Override public IBlockState getBlockState(BlockPos position) { return state; }
         @Override public void markChunkDirty(BlockPos position, TileEntity tile) { }
         @Override public void updateComparatorOutputLevel(BlockPos position, Block block) { }
     }

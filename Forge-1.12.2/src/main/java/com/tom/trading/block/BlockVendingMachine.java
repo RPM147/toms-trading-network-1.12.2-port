@@ -11,6 +11,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyDirection;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.InventoryHelper;
@@ -23,9 +24,12 @@ import net.minecraft.util.Mirror;
 import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.Explosion;
 import net.minecraftforge.items.ItemStackHandler;
+
+import javax.annotation.Nullable;
 
 public final class BlockVendingMachine extends BlockContainer {
     public static final PropertyDirection FACING = BlockHorizontal.FACING;
@@ -120,6 +124,28 @@ public final class BlockVendingMachine extends BlockContainer {
     public void onBlockExploded(World world, BlockPos pos, Explosion explosion) {
         // Explosions have no owner-authorized BreakEvent. Keep both the block and tile data.
         // Also protects against a forced affected-block entry despite the blast resistance.
+    }
+
+    /** The Wither and Ender Dragon remove blocks directly, without an owner-authorized BreakEvent. */
+    @Override
+    public boolean canEntityDestroy(IBlockState state, IBlockAccess world, BlockPos pos, Entity entity) {
+        return false;
+    }
+
+    /**
+     * Wrenches pass no player here, so ownership cannot be checked. Turning a machine also turns its
+     * automation sides and could point the earnings output at someone else's container.
+     */
+    @Override
+    public boolean rotateBlock(World world, BlockPos pos, EnumFacing axis) {
+        return false;
+    }
+
+    /** Null means no rotations; some wrenches read this and set the state themselves. */
+    @Nullable
+    @Override
+    public EnumFacing[] getValidRotations(World world, BlockPos pos) {
+        return null;
     }
 
     @Override

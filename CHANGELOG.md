@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4-port.20 — Machine protection fixes (2026-12-25)
+
+- Turning a Vending Machine no longer erases its stock, earnings, offer, owner and identity.
+- Wrenches can no longer turn a Vending Machine. To change its direction, the owner breaks it and places it again.
+- The Wither and Ender Dragon can no longer destroy a Vending Machine and drop its contents.
+
 ## 0.3.4-port.19 — Purchase totals and directory search (2026-12-03)
 
 - Local and remote trade screens reuse the formatted payment and delivery totals until the offer or batch changes.

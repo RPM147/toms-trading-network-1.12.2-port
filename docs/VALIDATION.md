@@ -1,5 +1,9 @@
 # Validation scope and source preparation
 
+## Port.20 — 2026-12-25
+
+All 305 automated tests passed with Java 8 on Windows. Three new tests cover keeping the machine and its contents when its block state turns in a real chunk, refusing wrench rotation, and refusing destruction by the Wither and Ender Dragon. All three fail against the port.19 code. The packaged JAR passed `verifyReleaseArtifact`. In-game and multiplayer checks are pending.
+
 ## Port.19 — 2026-12-03
 
 All 302 automated tests passed with Java 8 on Windows, including purchase total cache invalidation, search pagination, catalog changes and exact peer version checks. The packaged JAR passed `verifyReleaseArtifact`. In-game and multiplayer checks are pending.

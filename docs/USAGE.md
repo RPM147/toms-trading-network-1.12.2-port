@@ -8,6 +8,11 @@ Other players get the public trade interface, not the owner's inventories.
 An existing owner UUID stays authoritative even when the owner is offline;
 operator/creative status does not grant access to that owner's private slots.
 
+Wrenches cannot turn a Vending Machine, because its automation sides would turn
+with it. To change its direction, break it as the owner and place it again. A
+replaced machine is new and needs its offer configured again. Explosions, the
+Wither and the Ender Dragon cannot destroy a machine.
+
 Back up the complete stopped world before upgrading. Install the exact same
 TTN port version on the host/server and clients, with no duplicate TTN JAR.
 

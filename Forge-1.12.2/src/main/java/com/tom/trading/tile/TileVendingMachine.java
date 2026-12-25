@@ -13,6 +13,7 @@ import com.tom.trading.trade.ForgeTradeItemFactory;
 import com.tom.trading.trade.ItemMatcher;
 import com.tom.trading.trade.TradeDefinition;
 import com.tom.trading.trade.TradeItem;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
@@ -27,6 +28,7 @@ import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.IWorldNameable;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.util.Constants;
@@ -188,6 +190,12 @@ public final class TileVendingMachine extends TileEntity implements IWorldNameab
         if (!(state.getBlock() instanceof BlockVendingMachine)) return false;
         MachineSide local = MachineSide.fromWorld(state.getValue(BlockVendingMachine.FACING), side);
         return local != MachineSide.FRONT && (mask & local.mask()) != 0;
+    }
+
+    /** Forge recreates mod tiles on any state change by default, which would erase the machine on rotation. */
+    @Override
+    public boolean shouldRefresh(World world, BlockPos pos, IBlockState oldState, IBlockState newState) {
+        return oldState.getBlock() != newState.getBlock();
     }
 
     @Override public void onLoad() {
