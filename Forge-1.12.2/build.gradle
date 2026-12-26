@@ -18,7 +18,7 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle'
 
-version = '0.3.4-port.21'
+version = '0.3.4-port.22'
 group = 'com.tom.trading'
 archivesBaseName = 'toms_trading_network-1.12.2'
 
@@ -326,16 +326,21 @@ tasks.register('verifyReleaseArtifact') {
                 'com/tom/trading/directory/DirectoryTab.class',
                 'com/tom/trading/directory/DirectorySort.class',
                 'com/tom/trading/directory/SearchScope.class',
+                'com/tom/trading/directory/ItemFilter.class',
                 'com/tom/trading/directory/OfferPreview.class',
                 'com/tom/trading/directory/OfferPreviewCodec.class',
                 'com/tom/trading/directory/OfferPreviewCapture.class',
                 'com/tom/trading/client/DirectoryPreviewLayout.class',
                 'com/tom/trading/client/DirectoryLayout.class',
                 'com/tom/trading/client/FlatButton.class',
+                'com/tom/trading/client/ItemLookupKeybind.class',
+                'com/tom/trading/client/ItemNameIndex.class',
+                'com/tom/trading/client/LocalItemNames.class',
                 'com/tom/trading/directory/DirectoryCommand.class',
                 'com/tom/trading/directory/DirectoryImport.class',
                 'com/tom/trading/directory/PlayerFavorites.class',
                 'com/tom/trading/network/DirectoryNetwork.class',
+                'com/tom/trading/network/ItemFilterCodec.class',
                 'com/tom/trading/network/RemoteNetwork.class',
                 'com/tom/trading/network/TradeBookNetwork.class',
                 'com/tom/trading/client/GuiMachineDirectory.class',

@@ -36,11 +36,18 @@ public final class MachineDirectoryEntry {
 
     boolean matchesSearch(String normalized) { return matchesSearch(normalized, SearchScope.ANY); }
     /** Search text cannot contain the line breaks between labels, so matches never span two of them. */
-    boolean matchesSearch(String normalized, SearchScope scope) {
-        if (normalized.isEmpty()) return true;
-        return (scope != SearchScope.PAID && saleText.contains(normalized))
+    boolean matchesSearch(String normalized, SearchScope scope) { return matchesSearch(normalized, ItemFilter.NONE, scope); }
+    /** Recorded text or item identity is enough. The filter carries names the server has no translation for. */
+    boolean matchesSearch(String normalized, ItemFilter items, SearchScope scope) {
+        if (normalized.isEmpty()) return items.isEmpty() || matchesItems(items, scope);
+        return matchesItems(items, scope)
+                || (scope != SearchScope.PAID && saleText.contains(normalized))
                 || (scope != SearchScope.SOLD && paymentText.contains(normalized))
                 || (scope == SearchScope.ANY && labelText.contains(normalized));
+    }
+    private boolean matchesItems(ItemFilter items, SearchScope scope) {
+        return (scope != SearchScope.PAID && items.matchesAny(preview.sale))
+                || (scope != SearchScope.SOLD && items.matchesAny(preview.payment));
     }
     private static String itemText(java.util.List<OfferPreview.Item> items) {
         StringBuilder text = new StringBuilder();

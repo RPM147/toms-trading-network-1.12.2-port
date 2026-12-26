@@ -11,7 +11,7 @@ Maintained by [RPM147](https://github.com/RPM147). Canonical source:
 
 ## Status
 
-Current release (2026-12-26): [0.3.4-port.21 on GitHub Releases](https://github.com/RPM147/toms-trading-network-1.12.2-port/releases/tag/v0.3.4-port.21).
+Current release (2026-12-26): [0.3.4-port.22 on GitHub Releases](https://github.com/RPM147/toms-trading-network-1.12.2-port/releases/tag/v0.3.4-port.22).
 Download the release JAR, not the source ZIP. This is not a CurseForge or Modrinth approval. The maintainer
 reports 5–6 hours of multiplayer use with friends of the pre-port.13 build. This is
 user-reported experience, not a runtime test of the new package. Automated and
@@ -27,6 +27,7 @@ manual verification have different scopes; see [validation](docs/VALIDATION.md).
 - Compact directory rows with a panel for the selected machine's offer, owner, location and distance.
 - Sorting by machine name, owner or distance, and search limited to sold or requested items.
 - A **My machines** tab, and machine counts on every tab.
+- Item search in your own game language, and **Ctrl+G** on an item in an inventory or in JEI to find machines that sell it.
 - Remote trade-only access with bounded temporary chunk loading and live target checks.
 - Optional public chat receipts for successful trades.
 - Rotating server transaction logs with actual paid/delivered quantities, independent of chat.

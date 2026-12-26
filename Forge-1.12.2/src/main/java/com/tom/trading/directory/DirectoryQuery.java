@@ -18,6 +18,8 @@ public final class DirectoryQuery {
     public final SearchScope scope;
     /** Client-chosen reference point, present only for NEAREST. Fixed across pages so walking cannot reorder them. */
     public final MachineAddress origin;
+    /** Alone it selects exactly these items; with search text it adds them to the text matches. Not echoed in replies. */
+    public final ItemFilter items;
 
     public DirectoryQuery(UUID screenId, long requestId, int playerDimension, int page,
                           UUID expectedWorld, long expectedRevision, String search) {
@@ -37,7 +39,14 @@ public final class DirectoryQuery {
                           UUID expectedWorld, long expectedRevision, String search, DirectoryTab tab,
                           UUID favoriteMachine, boolean favoriteValue,
                           DirectorySort sort, SearchScope scope, MachineAddress origin) {
-        if (tab == null || sort == null || scope == null || (sort == DirectorySort.NEAREST) != (origin != null)
+        this(screenId, requestId, playerDimension, page, expectedWorld, expectedRevision, search, tab,
+                favoriteMachine, favoriteValue, sort, scope, origin, ItemFilter.NONE);
+    }
+    private DirectoryQuery(UUID screenId, long requestId, int playerDimension, int page,
+                           UUID expectedWorld, long expectedRevision, String search, DirectoryTab tab,
+                           UUID favoriteMachine, boolean favoriteValue,
+                           DirectorySort sort, SearchScope scope, MachineAddress origin, ItemFilter items) {
+        if (items == null || tab == null || sort == null || scope == null || (sort == DirectorySort.NEAREST) != (origin != null)
                 || (origin != null && origin.dimension != playerDimension)
                 || screenId == null || requestId <= 0 || page < 0 || page > MAX_PAGE || !DirectoryText.valid(search)
                 || (favoriteMachine == null && favoriteValue)
@@ -48,6 +57,10 @@ public final class DirectoryQuery {
         this.page = page; this.expectedWorld = expectedWorld; this.expectedRevision = expectedRevision; this.search = search;
         this.tab = tab;
         this.favoriteMachine = favoriteMachine; this.favoriteValue = favoriteValue;
-        this.sort = sort; this.scope = scope; this.origin = origin;
+        this.sort = sort; this.scope = scope; this.origin = origin; this.items = items;
+    }
+    public DirectoryQuery withItems(ItemFilter items) {
+        return new DirectoryQuery(screenId, requestId, playerDimension, page, expectedWorld, expectedRevision, search, tab,
+                favoriteMachine, favoriteValue, sort, scope, origin, items);
     }
 }

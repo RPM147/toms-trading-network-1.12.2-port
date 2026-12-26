@@ -1,17 +1,22 @@
 package com.tom.trading.item;
 
 import com.tom.trading.Content;
+import com.tom.trading.directory.ItemFilter;
 import com.tom.trading.trade.ForgeTradeItemFactory;
 import com.tom.trading.trade.TradeDefinition;
 import com.tom.trading.trade.TradeLimits;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.oredict.OreDictionary;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Validated group definitions; never creates a concrete sale result from a group. */
 public final class OreFilters {
@@ -56,6 +61,20 @@ public final class OreFilters {
         }
         Collections.sort(names);
         return names;
+    }
+
+    /** Lets a searched item find machines that accept its whole group as payment. */
+    public static ItemFilter withGroups(ItemFilter filter) {
+        if (filter.isEmpty()) return filter;
+        Set<String> groups = new HashSet<>();
+        filter.forEach((id, metadata) -> {
+            Item item = Item.REGISTRY.getObject(new ResourceLocation(id));
+            if (item == null) return;
+            try { groups.addAll(namesFor(new ItemStack(item, 1, metadata == ItemFilter.ANY_METADATA ? 0 : metadata))); }
+            // The metadata is client input that another mod's item may not expect. The exact item still matches.
+            catch (RuntimeException unsupported) { /* No groups for this item. */ }
+        });
+        return filter.withGroups(groups);
     }
 
     public static ItemStack create(ItemStack sample, String name) {

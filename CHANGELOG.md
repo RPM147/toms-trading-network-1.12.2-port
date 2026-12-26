@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.4-port.22 — Item lookup and search in your language (2026-12-26)
+
+- Press **Ctrl+G** with the mouse on an item in an inventory to list the machines that sell it. With JEI installed this also works in its item list, bookmarks and recipes. The key can be changed in Controls.
+- The search button switches a looked-up item between machines that sell it and machines that ask for it, including those that accept its Ore Dictionary group.
+- The directory search now finds items by their name in your own game language, for example `demir külçe`, whatever language the server uses.
+- Item names in the directory's details and tooltips follow your game language. Items with custom data keep their recorded name.
+
 ## 0.3.4-port.21 — New machine directory (2026-12-26)
 
 - Redesigned the directory opened with **G**. About nine machines fit on a 1080p screen at GUI scale 3 instead of three, and payment and sale icons sit directly beside the arrow.

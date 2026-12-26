@@ -3,6 +3,7 @@ package com.tom.trading.network;
 import com.tom.trading.TradingNetworkMod;
 import com.tom.trading.BuildInfo;
 import com.tom.trading.directory.*;
+import com.tom.trading.item.OreFilters;
 import com.tom.trading.remote.RemoteSettings;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -13,7 +14,7 @@ import java.util.*;
 
 /** Appended to the existing protocol; independent of machine containers, not of ingress budgets. */
 public final class DirectoryNetwork {
-    public static final int MAX_REQUEST_BYTES = 400, MAX_PAGE_BYTES = 64 * 1024;
+    public static final int MAX_REQUEST_BYTES = 400 + ItemFilterCodec.MAX_BYTES, MAX_PAGE_BYTES = 64 * 1024;
     // Contains no value->key references. One scheduled ingress task per connection, even if the server stalls.
     private static final Set<EntityPlayerMP> QUEUED = Collections.newSetFromMap(new WeakHashMap<>());
     private DirectoryNetwork() {}
@@ -29,11 +30,13 @@ public final class DirectoryNetwork {
         public boolean valid;
         public RequestPage() {}
         public RequestPage(DirectoryQuery query) { this.query = query; }
-        @Override public void toBytes(ByteBuf bytes) { writeQuery(new PacketBuffer(bytes), query); }
+        @Override public void toBytes(ByteBuf bytes) {
+            PacketBuffer b = new PacketBuffer(bytes); writeQuery(b, query); ItemFilterCodec.write(b, query.items);
+        }
         @Override public void fromBytes(ByteBuf bytes) {
             valid = false; query = null;
             if (bytes.readableBytes() > MAX_REQUEST_BYTES) return;
-            try { PacketBuffer b = new PacketBuffer(bytes); query = readQuery(b); valid = !b.isReadable(); }
+            try { PacketBuffer b = new PacketBuffer(bytes); query = readQuery(b).withItems(ItemFilterCodec.read(b)); valid = !b.isReadable(); }
             catch (RuntimeException malformed) { valid = false; }
         }
     }
@@ -149,8 +152,8 @@ public final class DirectoryNetwork {
             try {
                 player.getServerWorld().addScheduledTask(() -> {
                     try {
-                        DirectoryQuery query = message.query;
-                        if (!active(player, query)) return;
+                        if (!active(player, message.query)) return;
+                        DirectoryQuery query = message.query.withItems(OreFilters.withGroups(message.query.items));
                         MachineDirectoryData data = MachineDirectory.get(player.getServerWorld());
                         if (data == null) {
                             sendIfActive(player, new DirectoryPage(query, DirectoryPage.Result.UNAVAILABLE, null, 0,

@@ -57,6 +57,8 @@ public final class GuiMachineDirectory extends GuiScreen {
     private final DirectoryTab initialTab;
     private final DirectoryClientState.Bookmark returnBookmark;
     private final INetHandler bookmarkConnection;
+    private final ItemFilter initialItem;
+    private final String initialItemName;
     private int focus = SEARCH, detailPage, scroll, thumbGrab = -1;
     private boolean details;
     private List<String> cachedDetails;
@@ -74,9 +76,15 @@ public final class GuiMachineDirectory extends GuiScreen {
     private int previewMatrixDepth;
 
     public GuiMachineDirectory() { this(DirectoryTab.ALL); }
-    public GuiMachineDirectory(DirectoryTab tab) { initialTab = Objects.requireNonNull(tab); returnBookmark = null; bookmarkConnection = null; }
+    public GuiMachineDirectory(DirectoryTab tab) { this(tab, ItemFilter.NONE, "", null, null); }
+    /** Machines that sell this item. */
+    public GuiMachineDirectory(ItemFilter item, String itemName) { this(DirectoryTab.ALL, item, itemName, null, null); }
     public GuiMachineDirectory(DirectoryClientState.Bookmark bookmark, INetHandler connection) {
-        initialTab = DirectoryTab.ALL; returnBookmark = bookmark; bookmarkConnection = connection;
+        this(DirectoryTab.ALL, ItemFilter.NONE, "", bookmark, connection);
+    }
+    private GuiMachineDirectory(DirectoryTab tab, ItemFilter item, String itemName, DirectoryClientState.Bookmark bookmark, INetHandler connection) {
+        initialTab = Objects.requireNonNull(tab); initialItem = item; initialItemName = itemName;
+        returnBookmark = bookmark; bookmarkConnection = connection;
         if (bookmark != null) focus = LIST;
     }
 
@@ -133,6 +141,11 @@ public final class GuiMachineDirectory extends GuiScreen {
             }
             state = new DirectoryClientState(mc.player.dimension, now, earliestSend);
             state.setTab(initialTab, now); state.setSort(lastSort, now); connection = mc.getConnection();
+            state.setItem(initialItem, initialItemName, now);
+            state.setLocalNames(text -> {
+                ItemNameIndex.Result found = LocalItemNames.get().find(text);
+                return found == null ? null : found.items;
+            });
             if (connection == bookmarkConnection) state.restore(returnBookmark, now);
         }
         Keyboard.enableRepeatEvents(true);
@@ -192,6 +205,8 @@ public final class GuiMachineDirectory extends GuiScreen {
         RemoteOpenRequest expired = opening.expire(now);
         if (expired != null) { RemoteNetwork.cancel(expired); openStatus = "open_timeout"; }
         state.setPosition(playerPosition());
+        // Names are usually ready before the first word is typed. A waiting search may take more of the frame.
+        LocalItemNames.get().advance(state.search().isEmpty() ? 5_000_000L : 25_000_000L);
         DirectoryQuery query = state.poll(now);
         if (query != null) {
             lastSendConnection = connection;
@@ -386,6 +401,8 @@ public final class GuiMachineDirectory extends GuiScreen {
             } else pressFocused();
             return;
         }
+        // A searched item leaves no text to edit, so Backspace removes it from any focus.
+        if (keyCode == Keyboard.KEY_BACK && !state.item().isEmpty()) { setFocus(SEARCH); setSearch(""); updateButtons(); return; }
         String before = search.getText();
         if (search.textboxKeyTyped(typedChar, keyCode) && !before.equals(search.getText())) setSearch(search.getText());
     }
@@ -393,15 +410,16 @@ public final class GuiMachineDirectory extends GuiScreen {
         return x >= layout.innerLeft && x < layout.innerLeft + layout.searchWidth
                 && y >= layout.searchY && y < layout.searchY + DirectoryLayout.CONTROL;
     }
+    private boolean searching() { return !search.getText().isEmpty() || !state.item().isEmpty(); }
     private boolean overClear(int x, int y) {
-        return overSearch(x, y) && x >= layout.innerLeft + layout.searchWidth - 16 && !search.getText().isEmpty();
+        return overSearch(x, y) && x >= layout.innerLeft + layout.searchWidth - 16 && searching();
     }
     @Override protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
         if (state == null || layout == null) return;
         if (!details) {
             if (overSearch(mouseX, mouseY)) {
                 boolean clear = overClear(mouseX, mouseY) || mouseButton == 1;
-                if (clear && !search.getText().isEmpty() && !state.favoriteChanging() && !opening.waiting()) setSearch("");
+                if (clear && searching() && !state.favoriteChanging() && !opening.waiting()) setSearch("");
                 setFocus(SEARCH);
                 // The field itself is inset by the icon, so clicks on its frame also place the cursor.
                 search.mouseClicked(MathHelper.clamp(mouseX, search.x, search.x + search.width - 1), search.y, 0);
@@ -505,12 +523,26 @@ public final class GuiMachineDirectory extends GuiScreen {
     private void drawSearch(int mouseX, int mouseY) {
         FlatButton.frame(layout.innerLeft, layout.searchY, layout.searchWidth, DirectoryLayout.CONTROL, FlatButton.WELL,
                 focus == SEARCH ? FlatButton.FOCUS : FlatButton.BORDER);
-        icon(20, 9, 9, layout.innerLeft + 5, layout.searchY + 4, FlatButton.FAINT, 1);
-        search.drawTextBox();
-        if (search.getText().isEmpty()) {
-            if (!search.isFocused()) text(tr("search_hint"), search.x, search.y, search.width, FlatButton.FAINT);
-        } else fontRenderer.drawString("x", layout.innerLeft + layout.searchWidth - 11, layout.searchY + 4,
+        if (state.item().isEmpty()) {
+            icon(20, 9, 9, layout.innerLeft + 5, layout.searchY + 4, FlatButton.FAINT, 1);
+            search.drawTextBox();
+            if (search.getText().isEmpty() && !search.isFocused())
+                text(tr("search_hint"), search.x, search.y, search.width, FlatButton.FAINT);
+        } else drawSearchedItem();
+        if (searching()) fontRenderer.drawString("x", layout.innerLeft + layout.searchWidth - 11, layout.searchY + 4,
                 overClear(mouseX, mouseY) ? FlatButton.TEXT : FlatButton.FAINT);
+    }
+    private void drawSearchedItem() {
+        state.item().forEach((id, metadata) -> {
+            OfferPreview.Item shown = new OfferPreview.Item(id, metadata == ItemFilter.ANY_METADATA ? 0 : metadata, 1, "", "", false, false);
+            GlStateManager.pushMatrix();
+            // The field is as tall as an icon, so the item is drawn slightly smaller to keep the frame visible.
+            GlStateManager.translate(layout.innerLeft + 3, layout.searchY + 2, 0); GlStateManager.scale(0.75f, 0.75f, 1);
+            previewMatrixDepth++;
+            try { drawItem(shown, 0, 0, false); }
+            finally { previewMatrixDepth--; GlStateManager.popMatrix(); }
+        });
+        text(state.itemName(), search.x + 1, search.y, search.width, FlatButton.NOTICE);
     }
     private void clip(int x, int y, int width, int height) {
         int scale = new ScaledResolution(mc).getScaleFactor();
@@ -561,7 +593,7 @@ public final class GuiMachineDirectory extends GuiScreen {
         }
     }
     private void drawEmpty(DirectoryPage page) {
-        String key = page == null ? state.status() : !state.search().isEmpty() || state.tab() == DirectoryTab.ALL ? "empty"
+        String key = page == null ? state.status() : !state.item().isEmpty() ? (state.scope() == SearchScope.SOLD ? "item_empty" : "item_empty_scope") : !state.search().isEmpty() || state.tab() == DirectoryTab.ALL ? "empty"
                 : "tab." + lower(state.tab()) + "_empty";
         List<String> lines = fontRenderer.listFormattedStringToWidth(tr(key), layout.listWidth - 24);
         int y = layout.listTop + Math.max(4, (layout.listHeight() - lines.size() * 10) / 2);
@@ -657,16 +689,21 @@ public final class GuiMachineDirectory extends GuiScreen {
         }
         return y;
     }
+    private boolean tooBroad() {
+        ItemNameIndex.Result found = LocalItemNames.get().find(state.search());
+        return found != null && found.truncated;
+    }
     private void drawFooter() {
         boolean idle = !opening.waiting() && openStatus.equals("open_hint");
         // Without a listing, its status is already written in the list area.
+        boolean broad = idle && state.page() != null && !state.search().isEmpty() && tooBroad();
         List<String> lines = idle && state.page() == null ? Collections.emptyList()
-                : fontRenderer.listFormattedStringToWidth(feedbackText(), layout.innerWidth);
+                : fontRenderer.listFormattedStringToWidth(broad ? tr("search_broad") : feedbackText(), layout.innerWidth);
         for (int i = 0; i < Math.min(layout.feedbackLines, lines.size()); i++) {
             boolean more = i == layout.feedbackLines - 1 && lines.size() > layout.feedbackLines;
             String suffix = more ? "... [F1]" : "";
             text(more ? fontRenderer.trimStringToWidth(lines.get(i), layout.innerWidth - fontRenderer.getStringWidth(suffix)) + suffix
-                    : lines.get(i), layout.innerLeft, layout.feedbackY + i * 10, layout.innerWidth, idle ? FlatButton.FAINT : FlatButton.NOTICE);
+                    : lines.get(i), layout.innerLeft, layout.feedbackY + i * 10, layout.innerWidth, idle && !broad ? FlatButton.FAINT : FlatButton.NOTICE);
         }
         DirectoryPage page = viewPage();
         if (page == null) return;
@@ -744,7 +781,8 @@ public final class GuiMachineDirectory extends GuiScreen {
             appendOfferLines(text, entry.preview, true);
             text.add(tr(entry.preview.known ? "preview_cached" : "preview_unknown_hint")); text.add(tr("access_unchecked"));
         }
-        text.add(tr("keyboard_help")); text.add(tr("search_help")); text.add(tr("scope_help")); text.add(tr("sort_help"));
+        text.add(tr("keyboard_help")); text.add(tr("search_help"));
+        text.add(tr("item_help", ItemLookupKeybind.keyName())); text.add(tr("scope_help")); text.add(tr("sort_help"));
         text.add(tr("favorites_help"));
         text.add(tr("tab.shared_name", tabName(DirectoryTab.ECONOMY)));
         if (state.page() != null) text.add(tr(state.page().backfillComplete ? "coverage_snapshot" : "coverage_incomplete"));
@@ -774,9 +812,16 @@ public final class GuiMachineDirectory extends GuiScreen {
         });
     }
     private String previewName(OfferPreview.Item preview) {
-        if (!preview.name.isEmpty()) return preview.name;
-        // Same fallback as the server search; no client-language-only label that cannot be searched.
-        return preview.itemId;
+        // The player's own language, which the search understands too. Custom data can carry a custom name, so
+        // those items keep the recorded one.
+        if (!preview.tagged) {
+            ItemStack stack = previewIcon(preview);
+            try {
+                String local = stack.isEmpty() ? "" : LocalItemNames.plainName(stack);
+                if (!local.isEmpty()) return local;
+            } catch (RuntimeException | LinkageError unavailable) { /* Use the recorded name. */ }
+        }
+        return preview.name.isEmpty() ? preview.itemId : preview.name;
     }
     private void drawItem(OfferPreview.Item preview, int x, int y, boolean counted) {
         String count = Integer.toString(preview.quantity);

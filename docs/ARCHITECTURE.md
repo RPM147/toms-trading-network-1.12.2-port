@@ -184,6 +184,26 @@ Never weaken authorization or quotas to make an unavailable target appear usable
 - Saved directory, tile, preview and favorite formats are unchanged. The wire
   format changed, so every peer needs the same version.
 
+## Port.22 updates
+
+- `DirectoryQuery` can carry an `ItemFilter`: up to 2048 item identities. With search
+  text they add to the text matches; alone they select exactly those items. The
+  filter is browse input. It grants nothing and is not echoed in replies.
+- The server never needs client translations. `LocalItemNames` reads item names on
+  the client, a few milliseconds per tick and once per language, and `ItemNameIndex`
+  turns the typed text into item identities. Items the server finds by registry name
+  are not sent. Names that vary with custom data are left out, not guessed.
+- `ItemFilterCodec` writes the numeric item IDs that Forge synchronizes at login. A
+  full request stays below Minecraft's 32767-byte client packet limit. Unknown items,
+  invalid metadata and oversized filters make the whole request invalid.
+- `OreFilters.withGroups` resolves Ore Dictionary groups on the server thread, after
+  the request budget and session checks. Groups match only group payments.
+- The shared search cache key includes the filter.
+- `ItemLookupKeybind` holds no JEI class. The optional `TradingJeiPlugin` supplies the
+  item under the mouse through plain Java interfaces.
+- Saved formats are unchanged. The wire format changed, so every peer needs the same
+  version.
+
 ## Build invariants
 
 Java 8 bytecode, pinned Forge/Gradle/mappings, no bundled optional dependencies,

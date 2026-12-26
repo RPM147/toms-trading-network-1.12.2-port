@@ -117,4 +117,25 @@ public class DirectoryOrderingTest {
             assertEquals((int) page.tabTotals.get(tab.ordinal()),
                     run(data, query(data, 0, "", tab, DirectorySort.OWNER, SearchScope.ANY, 0), favorites).total);
     }
+    @Test public void itemsNamedInThePlayersLanguageAddToTextMatchesAndAloneSelectExactly() {
+        OfferPreview sells = new OfferPreview(Collections.singletonList(item("minecraft:gold_nugget", "Gold Nugget")), Collections.singletonList(item("minecraft:iron_ingot", "Iron Ingot")));
+        OfferPreview buys = new OfferPreview(Collections.singletonList(new OfferPreview.Item("other:ingot", 3, 1, "Ingot", "ingotIron", false, false)), Collections.singletonList(item("minecraft:diamond", "Diamond")));
+        data.observe(new MachineDirectoryEntry(new MachineAddress(0, 1, 64, 0), UUID.randomUUID(), null, "Zed", "Alpha", MachineDirectoryEntry.Evidence.OBSERVED, sells));
+        data.observe(new MachineDirectoryEntry(new MachineAddress(0, 2, 64, 0), UUID.randomUUID(), null, "Ali", "Beta", MachineDirectoryEntry.Evidence.OBSERVED, buys));
+        add(0, 3, UUID.randomUUID(), "Ali", "Demirci"); add(0, 4, UUID.randomUUID(), "Ali", "Fırın");
+        ItemFilter iron = ItemFilter.of("minecraft:iron_ingot", 0).withGroups(Collections.singleton("ingotIron"));
+        for (int repeat = 0; repeat < 2; repeat++) { // Cached results must not mix plain text, text with items, and items alone.
+            assertEquals(Collections.singletonList(3), xs(run(0, "demir", DirectoryTab.ALL, DirectorySort.NAME, SearchScope.ANY, 0)));
+            assertEquals(Arrays.asList(1, 2, 3), xs(withItems("demir", SearchScope.ANY, iron)));
+            assertEquals(Arrays.asList(1, 2), xs(withItems("", SearchScope.ANY, iron)));
+            assertEquals(Collections.singletonList(1), xs(withItems("", SearchScope.SOLD, iron)));
+            assertEquals(Collections.singletonList(2), xs(withItems("", SearchScope.PAID, iron)));
+            assertEquals(Collections.singletonList(1), xs(withItems("", SearchScope.ANY, ItemFilter.of("minecraft:iron_ingot", 0))));
+            assertEquals(0, withItems("", SearchScope.ANY, ItemFilter.of("minecraft:iron_ingot", 5)).total);
+        }
+        assertEquals(Arrays.asList(4, 0, 0, 0), withItems("", SearchScope.SOLD, iron).tabTotals);
+    }
+    private DirectoryPage withItems(String search, SearchScope scope, ItemFilter items) {
+        return run(data, query(data, 0, search, DirectoryTab.ALL, DirectorySort.NAME, scope, 0).withItems(items), Collections.emptySet());
+    }
 }

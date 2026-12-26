@@ -1,5 +1,11 @@
 # Validation scope and source preparation
 
+## Port.22 — 2026-12-26
+
+All 343 automated tests passed with Java 8 on Windows. New tests cover item and Ore Dictionary group matching, search scopes, cached results with and without items, Turkish names, items that share an identity, overly broad searches, waiting for names, returning from a trade, and the size and rejection of request packets. The packaged JAR passed `verifyReleaseArtifact`.
+
+The client was run in a development environment with JEI 4.16.5.1030 and a temporary singleplayer world of 46 machines whose item names were recorded in English. With the game in Turkish, searches such as `demir külçe`, `KILIÇ` and `kilic` found the right machines; Spanish was checked too. **Ctrl+G** was sent as real keyboard input over inventory slots, a trade screen, and JEI's item list, bookmarks and recipes. A physical double click and mouse wheel were also checked in the directory. No purchase was made in that run. A dedicated server, several players and a full modpack are not tested yet.
+
 ## Port.21 — 2026-12-26
 
 All 329 automated tests passed with Java 8 on Windows. New tests cover every sort order across pages, other dimensions and reloads, search scopes and their cache, the owner tab, tab counts, the changed packets and the screen geometry at seven screen sizes. The packaged JAR passed `verifyReleaseArtifact`.

@@ -46,6 +46,21 @@ The **Search** button chooses what the search text is compared with: everything,
 only items you would receive (**sold**) or only items you would pay (**paid**).
 It has no effect while the search field is empty.
 
+### Finding machines for an item (port.22)
+
+Put the mouse on an item in an inventory or trade screen and press **Ctrl+G** to
+list the machines that sell it. With JEI installed, this also works on its item
+list, bookmarks and recipe screens. The key is **Find machines selling this item**
+in Controls. Nothing happens while you hold a stack on the cursor.
+
+The item takes the place of the search text and the search is set to **sold**. Use
+the **Search** button for machines that ask for the item instead. **x**, Backspace
+or typing returns to a normal search across everything.
+
+Wear is ignored, so a used sword also finds new ones. Variants such as wool colors
+are separate items. Enchantments, potion effects and other custom data are not
+compared: a potion lists every machine that sells that kind of potion item.
+
 Remote opening checks live machine identity and protection. Bounded temporary
 loading can take several seconds or fail because of unavailable regions, capacity,
 unsupported protection versions or a timeout. Browsing itself does not load chunks.
@@ -53,8 +68,10 @@ Remote sessions can close after inactivity or their absolute lifetime; private
 stock/earnings/configuration are never exposed as remote inventory slots.
 
 Search matches recorded sale/payment names, registry IDs, spaced registry paths
-and Ore groups, as well as machine/owner labels. Recorded names use the server's
-language, not every client-language translation. Machines without previews cannot
+and Ore groups, as well as machine/owner labels. Since port.22 it also matches item
+names in your own game language, ignoring case and accents. Items whose name depends
+on custom data, such as potions, match only by the name the server recorded. If a
+short text appears in too many item names, a note asks you to type more. Machines without previews cannot
 match item names. Clear the search to find them by machine/owner instead.
 
 Returning with the Back button or Escape restores tab, search, scope, sorting, page, scroll and
@@ -73,6 +90,7 @@ across game restarts or shared across servers.
 | PageUp / PageDown | Previous / next page |
 | F | Add/remove the selected machine from personal favorites, outside the search field |
 | Enter | Leave search for list; open selected trade; activate focused button |
+| Backspace | Remove a looked-up item from the search |
 | Escape | Close directory; return from trade; close details panel |
 | F1 | Open/close full error details, selected offer and help |
 

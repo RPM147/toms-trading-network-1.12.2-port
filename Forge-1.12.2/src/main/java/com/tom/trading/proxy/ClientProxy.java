@@ -3,6 +3,7 @@ package com.tom.trading.proxy;
 import com.tom.trading.client.GuiMachine;
 import com.tom.trading.client.GuiMachineDirectory;
 import com.tom.trading.client.DirectoryKeybind;
+import com.tom.trading.client.ItemLookupKeybind;
 import com.tom.trading.directory.DirectoryPage;
 import net.minecraft.network.INetHandler;
 import com.tom.trading.container.ContainerMachine;
@@ -69,7 +70,7 @@ public final class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
-        DirectoryKeybind.register();
+        DirectoryKeybind.register(); ItemLookupKeybind.register();
 
         Minecraft minecraft = Minecraft.getMinecraft();
         event.getModLog().info(

@@ -17,7 +17,7 @@ public class DirectoryNetworkTest {
                 new DirectoryNetwork.RequestPage(q).toBytes(bytes);
                 DirectoryNetwork.RequestPage decoded = new DirectoryNetwork.RequestPage(); decoded.fromBytes(bytes.duplicate());
                 assertTrue(decoded.valid); assertEquals(tab, decoded.query.tab);
-                bytes.setByte(bytes.writerIndex() - 1, 255);
+                bytes.setByte(bytes.writerIndex() - 2, 255); // The tab enum, followed by an empty item count.
                 DirectoryNetwork.RequestPage invalid = new DirectoryNetwork.RequestPage(); invalid.fromBytes(bytes.duplicate()); assertFalse(invalid.valid);
                 bytes.clear();
                 new DirectoryNetwork.Page(new DirectoryPage(q, DirectoryPage.Result.OK, UUID.randomUUID(), 1, 0, false, Collections.emptyList())).toBytes(bytes);
@@ -184,7 +184,7 @@ public class DirectoryNetworkTest {
                 new DirectoryNetwork.RequestPage(query).toBytes(bytes);
                 DirectoryNetwork.RequestPage request = new DirectoryNetwork.RequestPage(); request.fromBytes(bytes.duplicate());
                 assertTrue(request.valid); assertEquals(machineId, request.query.favoriteMachine); assertEquals(value, request.query.favoriteValue);
-                bytes.setByte(bytes.writerIndex() - 2, 2); // Favorite value is a strict boolean, followed by the tab enum.
+                bytes.setByte(bytes.writerIndex() - 3, 2); // Favorite value is a strict boolean, followed by the tab enum and item count.
                 DirectoryNetwork.RequestPage malformed = new DirectoryNetwork.RequestPage(); malformed.fromBytes(bytes.duplicate()); assertFalse(malformed.valid);
                 bytes.clear();
                 DirectoryPage.Row row = new DirectoryPage.Row(new MachineDirectoryEntry(new MachineAddress(0, 1, 64, 1),
@@ -275,8 +275,8 @@ public class DirectoryNetworkTest {
             assertTrue(bytes.readableBytes() <= DirectoryNetwork.MAX_REQUEST_BYTES);
             DirectoryNetwork.RequestPage decoded = new DirectoryNetwork.RequestPage(); decoded.fromBytes(bytes.duplicate());
             assertTrue(decoded.valid); assertEquals(query.origin, decoded.query.origin);
-            // Trailing layout: origin x/y/z, favorite flag + UUID, favorite value, tab.
-            int y = bytes.writerIndex() - 1 - 1 - 17 - 8;
+            // Trailing layout: origin x/y/z, favorite flag + UUID, favorite value, tab, item count.
+            int y = bytes.writerIndex() - 1 - 1 - 1 - 17 - 8;
             assertEquals(255, bytes.getInt(y)); bytes.setInt(y, 256);
             DirectoryNetwork.RequestPage outside = new DirectoryNetwork.RequestPage(); outside.fromBytes(bytes); assertFalse(outside.valid);
         } finally { bytes.release(); }
@@ -300,5 +300,33 @@ public class DirectoryNetworkTest {
         }
         try { new DirectoryPage(query(""), DirectoryPage.Result.BUSY, null, 0, 0, false, Collections.emptyList(), "", Arrays.asList(0, 0, 0, 0)); fail(); }
         catch (IllegalArgumentException expected) { }
+    }
+    @Test public void itemFiltersRoundTripByRegisteredItemAndAFullRequestFitsTheLimit() {
+        net.minecraft.init.Bootstrap.register();
+        ItemFilter.Builder builder = new ItemFilter.Builder(); int metadata = 32767;
+        while (builder.build().size() < ItemFilter.MAX_ITEMS) { for (net.minecraft.item.Item item : net.minecraft.item.Item.REGISTRY) builder.add(item.getRegistryName().toString(), metadata); metadata--; }
+        String search = String.join("", Collections.nCopies(64, "\uD83D\uDED2"));
+        DirectoryQuery full = new DirectoryQuery(UUID.randomUUID(), Long.MAX_VALUE, Integer.MIN_VALUE, 0, UUID.randomUUID(), Long.MAX_VALUE, search, DirectoryTab.MINE,
+                UUID.randomUUID(), true, DirectorySort.NEAREST, SearchScope.PAID, new MachineAddress(Integer.MIN_VALUE, -30_000_000, 255, -30_000_000)).withItems(builder.build());
+        ByteBuf bytes = Unpooled.buffer();
+        try {
+            new DirectoryNetwork.RequestPage(full).toBytes(bytes);
+            // Minecraft rejects client packets above 32767 bytes, whatever this mod allows.
+            assertTrue(bytes.readableBytes() <= DirectoryNetwork.MAX_REQUEST_BYTES); assertTrue(DirectoryNetwork.MAX_REQUEST_BYTES < 32767);
+            DirectoryNetwork.RequestPage decoded = new DirectoryNetwork.RequestPage(); decoded.fromBytes(bytes);
+            assertTrue(decoded.valid); assertEquals(full.items, decoded.query.items); assertEquals(search, decoded.query.search);
+        } finally { bytes.release(); }
+    }
+    @Test public void unknownItemsAndOversizedFiltersAreRejected() {
+        net.minecraft.init.Bootstrap.register();
+        for (int[] bad : new int[][]{{1, 999999, 0}, {1, 264, 40000}, {1, 264, -1}, {ItemFilter.MAX_ITEMS + 1}, {-1}, {2, 264, 0}, {1, 264, 0, 0}}) {
+            ByteBuf bytes = Unpooled.buffer();
+            try {
+                new DirectoryNetwork.RequestPage(query("iron")).toBytes(bytes); bytes.writerIndex(bytes.writerIndex() - 1);
+                for (int value : bad) new PacketBuffer(bytes).writeVarInt(value);
+                DirectoryNetwork.RequestPage decoded = new DirectoryNetwork.RequestPage(); decoded.fromBytes(bytes);
+                assertFalse(Arrays.toString(bad), decoded.valid);
+            } finally { bytes.release(); }
+        }
     }
 }

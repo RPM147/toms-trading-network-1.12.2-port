@@ -176,4 +176,29 @@ public class DirectoryClientStateTest {
         state.accept(new DirectoryPage(state.poll(NOW + 600_000_000L), DirectoryPage.Result.BUSY, null, 0, 0, false, Collections.emptyList()), NOW);
         assertEquals(2, state.tabTotal(DirectoryTab.FAVORITES));
     }
+    @Test public void aChosenItemReplacesTheSearchAndEditingReturnsToTextAcrossEverything() {
+        ItemFilter coal = ItemFilter.of("minecraft:coal", 0);
+        DirectoryClientState state = new DirectoryClientState(0, NOW);
+        state.setItem(ItemFilter.NONE, "", NOW); assertEquals(SearchScope.ANY, state.scope());
+        state.setItem(coal, "Kömür", NOW);
+        DirectoryQuery sold = state.poll(NOW); assertEquals(coal, sold.items); assertEquals("", sold.search); assertEquals(SearchScope.SOLD, sold.scope);
+        state.accept(response(sold), NOW);
+        state.setScope(SearchScope.PAID, NOW); assertTrue(state.waiting());
+        DirectoryQuery paid = state.poll(NOW + 600_000_000L); assertEquals(coal, paid.items); assertEquals(SearchScope.PAID, paid.scope);
+        state.accept(response(paid), NOW);
+        DirectoryClientState returned = new DirectoryClientState(0, NOW); returned.restore(state.bookmark(0), NOW);
+        assertEquals("Kömür", returned.itemName()); assertEquals(coal, returned.poll(NOW).items);
+        state.setSearch("", NOW); assertTrue(state.item().isEmpty()); assertEquals("", state.itemName()); assertEquals(SearchScope.ANY, state.scope());
+        DirectoryQuery all = state.poll(NOW + 2_000_000_000L); assertTrue(all.items.isEmpty()); assertEquals("", all.search);
+    }
+    @Test public void textSearchWaitsForLocalNamesWithoutBlockingTheFullListing() {
+        ItemFilter iron = ItemFilter.of("minecraft:iron_ingot", 0); boolean[] ready = {false};
+        DirectoryClientState state = new DirectoryClientState(0, NOW);
+        state.setLocalNames(text -> !ready[0] ? null : text.equals("demir") ? iron : ItemFilter.NONE);
+        DirectoryQuery first = state.poll(NOW); assertNotNull(first); assertTrue(first.items.isEmpty()); state.accept(response(first), NOW);
+        state.setSearch("demir", NOW);
+        assertNull(state.poll(NOW + 600_000_000L)); assertTrue(state.waiting());
+        ready[0] = true;
+        DirectoryQuery query = state.poll(NOW + 700_000_000L); assertEquals("demir", query.search); assertEquals(iron, query.items);
+    }
 }

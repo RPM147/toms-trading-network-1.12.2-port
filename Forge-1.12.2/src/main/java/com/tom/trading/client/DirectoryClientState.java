@@ -5,11 +5,13 @@ import com.tom.trading.directory.DirectoryQuery;
 import com.tom.trading.directory.DirectorySort;
 import com.tom.trading.directory.DirectoryText;
 import com.tom.trading.directory.DirectoryTab;
+import com.tom.trading.directory.ItemFilter;
 import com.tom.trading.directory.MachineAddress;
 import com.tom.trading.directory.SearchScope;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 /** Pure client presentation state. Correlation is not a server-side authorization boundary. */
 public final class DirectoryClientState {
@@ -26,6 +28,10 @@ public final class DirectoryClientState {
     private DirectorySort sort = DirectorySort.NAME;
     private SearchScope scope = SearchScope.ANY;
     private MachineAddress position, origin;
+    /** One exact item chosen outside this screen. It replaces the search text until either is changed. */
+    private ItemFilter item = ItemFilter.NONE;
+    private String itemName = "";
+    private Function<String, ItemFilter> localNames = text -> ItemFilter.NONE;
     private List<Integer> tabTotals = Collections.emptyList();
     private DirectoryQuery pending;
     private DirectoryPage page;
@@ -47,10 +53,11 @@ public final class DirectoryClientState {
         public final DirectoryTab tab;
         public final DirectorySort sort;
         public final SearchScope scope;
-        public final String search;
+        public final ItemFilter item;
+        public final String search, itemName;
         private Bookmark(DirectoryClientState state, int scroll) {
             dimension = state.dimension; worldId = state.worldId; tab = state.tab; search = state.search;
-            sort = state.sort; scope = state.scope;
+            sort = state.sort; scope = state.scope; item = state.item; itemName = state.itemName;
             page = state.page.query.page; this.scroll = Math.max(0, Math.min(100000, scroll));
             machineId = state.selected == null ? null : state.selected.entry.machineId;
             address = state.selected == null ? null : state.selected.entry.address;
@@ -60,7 +67,7 @@ public final class DirectoryClientState {
     public void restore(Bookmark bookmark, long now) {
         if (closed || sequence != 0 || bookmark == null || bookmark.dimension != dimension) return;
         restoring = bookmark; tab = bookmark.tab; search = bookmark.search;
-        sort = bookmark.sort; scope = bookmark.scope; reset(now);
+        sort = bookmark.sort; scope = bookmark.scope; item = bookmark.item; itemName = bookmark.itemName; reset(now);
     }
     public int consumeRestoredScroll() { int value = restoredScroll; restoredScroll = 0; return value; }
     public int selectedIndex() { return page == null ? -1 : page.rows.indexOf(selected); }
@@ -98,8 +105,17 @@ public final class DirectoryClientState {
         if (closed || favoriteChanging() || next == null || next == scope) return;
         scope = next;
         // Without search text every scope lists the same machines.
-        if (!search.isEmpty()) { restoring = null; reset(now); staleRetries = 0; }
+        if (!search.isEmpty() || !item.isEmpty()) { restoring = null; reset(now); staleRetries = 0; }
     }
+    public ItemFilter item() { return item; }
+    public String itemName() { return itemName; }
+    /** Lists machines that sell this item. The scope can be changed afterwards. */
+    public void setItem(ItemFilter next, String name, long now) {
+        if (closed || favoriteChanging() || next.isEmpty()) return;
+        restoring = null; item = next; itemName = name; search = ""; scope = SearchScope.SOLD; reset(now); staleRetries = 0;
+    }
+    /** Supplies items whose name matches in the player's language, or null while names are still being read. */
+    public void setLocalNames(Function<String, ItemFilter> lookup) { localNames = java.util.Objects.requireNonNull(lookup); }
     public void setTab(DirectoryTab next, long now) {
         if (closed || favoriteChanging() || next == null || next == tab) return;
         restoring = null; tab = next; reset(now); staleRetries = 0;
@@ -110,7 +126,9 @@ public final class DirectoryClientState {
     public boolean waiting() { return dirty || pending != null; }
     public boolean favoriteChanging() { return favoriteMachine != null || (pending != null && pending.favoriteMachine != null); }
     public void setSearch(String text, long now) {
-        if (closed || favoriteChanging() || !DirectoryText.valid(text) || text.equals(search)) return;
+        if (closed || favoriteChanging() || !DirectoryText.valid(text) || (text.equals(search) && item.isEmpty())) return;
+        // The selling-only scope belonged to the item that is being replaced.
+        if (!item.isEmpty()) { item = ItemFilter.NONE; itemName = ""; scope = SearchScope.ANY; }
         restoring = null; search = text; reset(now + DEBOUNCE); staleRetries = 0;
     }
     public void refresh(long now) { if (!closed && !favoriteChanging()) { restoring = null; reset(now); staleRetries = 0; } }
@@ -156,9 +174,11 @@ public final class DirectoryClientState {
         }
         if (!dirty || now - due < 0 || now - nextSend < 0) return null;
         if (sequence == Long.MAX_VALUE) { close(); return null; }
+        ItemFilter items = !item.isEmpty() ? item : search.isEmpty() ? ItemFilter.NONE : localNames.apply(search);
+        if (items == null) return null;
         if (worldId == null || origin == null) origin = position;
         pending = new DirectoryQuery(screenId, ++sequence, dimension, pageNumber, worldId, revision, search, tab,
-                favoriteMachine, favoriteValue, sort, scope, sort == DirectorySort.NEAREST ? origin : null);
+                favoriteMachine, favoriteValue, sort, scope, sort == DirectorySort.NEAREST ? origin : null).withItems(items);
         favoriteMachine = null; favoriteValue = false;
         deadline = now + TIMEOUT; nextSend = now + SPACING; dirty = false;
         return pending;
@@ -180,6 +200,7 @@ public final class DirectoryClientState {
             if (restoring != null) {
                 if (!restoring.worldId.equals(worldId)) {
                     restoring = null; tab = DirectoryTab.ALL; search = ""; scope = SearchScope.ANY;
+                    item = ItemFilter.NONE; itemName = "";
                     reset(now + SPACING); return true;
                 }
                 int target = Math.min(restoring.page, response.pageCount() - 1);

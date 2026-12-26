@@ -13,7 +13,7 @@ public final class DirectoryPager {
     private final LinkedHashMap<UUID, Job> jobs = new LinkedHashMap<>();
     // Only public ALL-tab matches are shared. Row status and favorite flags are built for each request.
     private static final int MAX_SEARCHES = 16, MAX_CACHED_MATCHES = 1024;
-    private final LinkedHashMap<String, List<MachineDirectoryEntry>> searches =
+    private final LinkedHashMap<List<Object>, List<MachineDirectoryEntry>> searches =
             new LinkedHashMap<>(MAX_SEARCHES, 0.75f, true);
     private long searchRevision;
 
@@ -64,7 +64,7 @@ public final class DirectoryPager {
                 if ((job.query.tab == DirectoryTab.ECONOMY && !data.isSpecial(entry.machineId))
                         || (job.query.tab == DirectoryTab.FAVORITES && !job.favorites.contains(entry.machineId))
                         || (job.query.tab == DirectoryTab.MINE && !job.player.equals(entry.ownerId))
-                        || !entry.matchesSearch(job.search, job.query.scope)) continue;
+                        || !entry.matchesSearch(job.search, job.query.items, job.query.scope)) continue;
                 int matchingIndex = job.total++;
                 if (job.nearest != null) { job.keepNearest(entry); continue; }
                 if (job.matches != null) {
@@ -125,7 +125,7 @@ public final class DirectoryPager {
             nearest = query.sort != DirectorySort.NEAREST ? null
                     : new PriorityQueue<>(DirectorySort.nearest(query.origin).reversed());
             // Player-relative orders are never shared.
-            boolean cacheable = query.tab == DirectoryTab.ALL && !search.isEmpty() && nearest == null;
+            boolean cacheable = query.tab == DirectoryTab.ALL && nearest == null && !(search.isEmpty() && query.items.isEmpty());
             List<MachineDirectoryEntry> cached = cacheable ? searches.get(cacheKey()) : null;
             cachedTotal = cached == null ? -1 : cached.size();
             if (cached != null) {
@@ -140,8 +140,7 @@ public final class DirectoryPager {
             }
             this.active = active; this.answer = answer;
         }
-        /** Search text has no line breaks, so the three parts cannot be confused. */
-        String cacheKey() { return query.sort.name() + '\n' + query.scope.name() + '\n' + search; }
+        List<Object> cacheKey() { return Arrays.asList(query.sort, query.scope, search, query.items); }
         void keepNearest(MachineDirectoryEntry entry) {
             nearest.add(entry);
             if (nearest.size() > (query.page + 1) * DirectoryQuery.PAGE_SIZE) nearest.poll();
@@ -156,7 +155,7 @@ public final class DirectoryPager {
             // Empty search already knows its total. The common first page visits only 50 records.
             return unfiltered() && nearest == null && total >= Math.min(data.size(), (query.page + 1) * DirectoryQuery.PAGE_SIZE);
         }
-        boolean unfiltered() { return search.isEmpty() && query.tab == DirectoryTab.ALL; }
+        boolean unfiltered() { return search.isEmpty() && query.items.isEmpty() && query.tab == DirectoryTab.ALL; }
         int resultTotal() {
             if (cachedTotal >= 0) return cachedTotal;
             return unfiltered() ? data.size() : total;
