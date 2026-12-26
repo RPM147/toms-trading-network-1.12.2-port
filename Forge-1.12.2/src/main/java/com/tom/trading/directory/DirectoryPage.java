@@ -15,6 +15,8 @@ public final class DirectoryPage {
     /** Server-supplied plain text. Empty selects the client's translated default, not its config. */
     public final String specialTabName;
     public final List<Row> rows;
+    /** Unsearched machine count per tab, in tab order. Empty when the server did not answer with a listing. */
+    public final List<Integer> tabTotals;
 
     public DirectoryPage(DirectoryQuery query, Result result, UUID worldId, long revision,
                          int total, boolean backfillComplete, List<Row> rows) {
@@ -22,6 +24,14 @@ public final class DirectoryPage {
     }
     public DirectoryPage(DirectoryQuery query, Result result, UUID worldId, long revision,
                          int total, boolean backfillComplete, List<Row> rows, String specialTabName) {
+        this(query, result, worldId, revision, total, backfillComplete, rows, specialTabName, Collections.emptyList());
+    }
+    public DirectoryPage(DirectoryQuery query, Result result, UUID worldId, long revision, int total,
+                         boolean backfillComplete, List<Row> rows, String specialTabName, List<Integer> tabTotals) {
+        if (!tabTotals.isEmpty() && (result != Result.OK || tabTotals.size() != DirectoryTab.values().length))
+            throw new IllegalArgumentException("Invalid tab totals");
+        for (int count : tabTotals) if (count < 0 || count > MachineDirectoryData.MAX_ENTRIES)
+            throw new IllegalArgumentException("Invalid tab total");
         Objects.requireNonNull(query); Objects.requireNonNull(result);
         if (!DirectoryText.valid(specialTabName)) throw new IllegalArgumentException("Invalid shared tab name");
         if (total < 0 || total > MachineDirectoryData.MAX_ENTRIES || rows.size() > DirectoryQuery.PAGE_SIZE
@@ -38,10 +48,11 @@ public final class DirectoryPage {
         this.total = total; this.backfillComplete = backfillComplete;
         this.specialTabName = specialTabName;
         this.rows = Collections.unmodifiableList(new ArrayList<>(rows));
+        this.tabTotals = Collections.unmodifiableList(new ArrayList<>(tabTotals));
     }
     public DirectoryPage withSpecialTabName(String name) {
         return specialTabName.equals(name) ? this
-                : new DirectoryPage(query, result, worldId, revision, total, backfillComplete, rows, name);
+                : new DirectoryPage(query, result, worldId, revision, total, backfillComplete, rows, name, tabTotals);
     }
     public int pageCount() { return Math.max(1, (total + DirectoryQuery.PAGE_SIZE - 1) / DirectoryQuery.PAGE_SIZE); }
 

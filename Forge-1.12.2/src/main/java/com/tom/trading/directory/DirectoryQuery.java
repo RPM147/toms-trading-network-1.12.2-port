@@ -14,6 +14,10 @@ public final class DirectoryQuery {
     /** Optional idempotent change to the authenticated player's own favorites. */
     public final UUID favoriteMachine;
     public final boolean favoriteValue;
+    public final DirectorySort sort;
+    public final SearchScope scope;
+    /** Client-chosen reference point, present only for NEAREST. Fixed across pages so walking cannot reorder them. */
+    public final MachineAddress origin;
 
     public DirectoryQuery(UUID screenId, long requestId, int playerDimension, int page,
                           UUID expectedWorld, long expectedRevision, String search) {
@@ -26,7 +30,16 @@ public final class DirectoryQuery {
     public DirectoryQuery(UUID screenId, long requestId, int playerDimension, int page,
                           UUID expectedWorld, long expectedRevision, String search, DirectoryTab tab,
                           UUID favoriteMachine, boolean favoriteValue) {
-        if (tab == null || screenId == null || requestId <= 0 || page < 0 || page > MAX_PAGE || !DirectoryText.valid(search)
+        this(screenId, requestId, playerDimension, page, expectedWorld, expectedRevision, search, tab,
+                favoriteMachine, favoriteValue, DirectorySort.NAME, SearchScope.ANY, null);
+    }
+    public DirectoryQuery(UUID screenId, long requestId, int playerDimension, int page,
+                          UUID expectedWorld, long expectedRevision, String search, DirectoryTab tab,
+                          UUID favoriteMachine, boolean favoriteValue,
+                          DirectorySort sort, SearchScope scope, MachineAddress origin) {
+        if (tab == null || sort == null || scope == null || (sort == DirectorySort.NEAREST) != (origin != null)
+                || (origin != null && origin.dimension != playerDimension)
+                || screenId == null || requestId <= 0 || page < 0 || page > MAX_PAGE || !DirectoryText.valid(search)
                 || (favoriteMachine == null && favoriteValue)
                 || (favoriteMachine != null && expectedWorld == null)
                 || (expectedWorld == null ? expectedRevision != 0 || page != 0 : expectedRevision <= 0))
@@ -35,5 +48,6 @@ public final class DirectoryQuery {
         this.page = page; this.expectedWorld = expectedWorld; this.expectedRevision = expectedRevision; this.search = search;
         this.tab = tab;
         this.favoriteMachine = favoriteMachine; this.favoriteValue = favoriteValue;
+        this.sort = sort; this.scope = scope; this.origin = origin;
     }
 }

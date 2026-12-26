@@ -37,7 +37,7 @@ public final class DirectoryPager {
             searches.clear();
             searchRevision = data.getRevision();
         }
-        jobs.put(player, new Job(query, favorites, now, active, answer));
+        jobs.put(player, new Job(player, query, favorites, now, active, answer));
     }
     public void cancel(UUID player) { jobs.remove(player); }
 
@@ -63,8 +63,10 @@ public final class DirectoryPager {
                 }
                 if ((job.query.tab == DirectoryTab.ECONOMY && !data.isSpecial(entry.machineId))
                         || (job.query.tab == DirectoryTab.FAVORITES && !job.favorites.contains(entry.machineId))
-                        || !entry.matchesSearch(job.search)) continue;
+                        || (job.query.tab == DirectoryTab.MINE && !job.player.equals(entry.ownerId))
+                        || !entry.matchesSearch(job.search, job.query.scope)) continue;
                 int matchingIndex = job.total++;
+                if (job.nearest != null) { job.keepNearest(entry); continue; }
                 if (job.matches != null) {
                     if (job.matches.size() == MAX_CACHED_MATCHES) job.matches = null;
                     else job.matches.add(entry);
@@ -77,12 +79,14 @@ public final class DirectoryPager {
                 continue;
             }
             if (job.matches != null) {
-                searches.put(job.search, job.matches);
+                searches.put(job.cacheKey(), job.matches);
                 if (searches.size() > MAX_SEARCHES) searches.remove(searches.keySet().iterator().next());
             }
+            for (MachineDirectoryEntry entry : job.nearestPage())
+                job.rows.add(row(entry, registeredDimension, job.favorites.contains(entry.machineId)));
             if (job.query.page > 0 && job.rows.isEmpty()) job.answer.accept(error(job.query, DirectoryPage.Result.STALE));
             else job.answer.accept(new DirectoryPage(job.query, DirectoryPage.Result.OK, data.getWorldId(), job.revision,
-                    job.resultTotal(), data.isBackfillComplete(), job.rows));
+                    job.resultTotal(), data.isBackfillComplete(), job.rows, "", data.tabTotals(player, job.favorites)));
         }
         return visited;
     }
@@ -101,6 +105,7 @@ public final class DirectoryPager {
                 0, false, Collections.emptyList());
     }
     private final class Job {
+        final UUID player;
         final DirectoryQuery query;
         final long started, revision;
         final String search;
@@ -110,28 +115,46 @@ public final class DirectoryPager {
         final List<DirectoryPage.Row> rows = new ArrayList<>();
         final Set<UUID> favorites;
         final int cachedTotal;
+        /** Farthest first and never larger than the requested page needs. Null for the indexed orders. */
+        final PriorityQueue<MachineDirectoryEntry> nearest;
         List<MachineDirectoryEntry> matches;
         int total;
-        Job(DirectoryQuery query, Set<UUID> favorites, long now, BooleanSupplier active, Consumer<DirectoryPage> answer) {
-            this.query = query; started = now; revision = data.getRevision(); search = DirectoryText.fold(query.search);
+        Job(UUID player, DirectoryQuery query, Set<UUID> favorites, long now, BooleanSupplier active, Consumer<DirectoryPage> answer) {
+            this.player = player; this.query = query; started = now; revision = data.getRevision(); search = DirectoryText.fold(query.search);
             this.favorites = Collections.unmodifiableSet(new HashSet<>(favorites));
-            boolean cacheable = query.tab == DirectoryTab.ALL && !search.isEmpty();
-            List<MachineDirectoryEntry> cached = cacheable ? searches.get(search) : null;
+            nearest = query.sort != DirectorySort.NEAREST ? null
+                    : new PriorityQueue<>(DirectorySort.nearest(query.origin).reversed());
+            // Player-relative orders are never shared.
+            boolean cacheable = query.tab == DirectoryTab.ALL && !search.isEmpty() && nearest == null;
+            List<MachineDirectoryEntry> cached = cacheable ? searches.get(cacheKey()) : null;
             cachedTotal = cached == null ? -1 : cached.size();
             if (cached != null) {
                 int from = Math.min(query.page * DirectoryQuery.PAGE_SIZE, cachedTotal);
                 entries = cached.subList(from, Math.min(from + DirectoryQuery.PAGE_SIZE, cachedTotal)).iterator();
-            } else if (query.tab == DirectoryTab.ECONOMY) entries = data.orderedSpecialRecords();
-            else if (query.tab == DirectoryTab.FAVORITES) entries = data.orderedRecordsFor(this.favorites);
+            } else if (query.tab == DirectoryTab.ECONOMY) entries = data.orderedSpecialRecords(query.sort);
+            else if (query.tab == DirectoryTab.FAVORITES) entries = data.orderedRecordsFor(this.favorites, query.sort);
+            else if (query.tab == DirectoryTab.MINE) entries = data.orderedRecordsOwnedBy(player, query.sort);
             else {
-                entries = data.orderedRecords();
+                entries = data.orderedRecords(query.sort);
                 if (cacheable) matches = new ArrayList<>();
             }
             this.active = active; this.answer = answer;
         }
+        /** Search text has no line breaks, so the three parts cannot be confused. */
+        String cacheKey() { return query.sort.name() + '\n' + query.scope.name() + '\n' + search; }
+        void keepNearest(MachineDirectoryEntry entry) {
+            nearest.add(entry);
+            if (nearest.size() > (query.page + 1) * DirectoryQuery.PAGE_SIZE) nearest.poll();
+        }
+        List<MachineDirectoryEntry> nearestPage() {
+            LinkedList<MachineDirectoryEntry> page = new LinkedList<>();
+            if (nearest != null)
+                while (nearest.size() > query.page * DirectoryQuery.PAGE_SIZE) page.addFirst(nearest.poll());
+            return page;
+        }
         boolean pageComplete() {
             // Empty search already knows its total. The common first page visits only 50 records.
-            return unfiltered() && total >= Math.min(data.size(), (query.page + 1) * DirectoryQuery.PAGE_SIZE);
+            return unfiltered() && nearest == null && total >= Math.min(data.size(), (query.page + 1) * DirectoryQuery.PAGE_SIZE);
         }
         boolean unfiltered() { return search.isEmpty() && query.tab == DirectoryTab.ALL; }
         int resultTotal() {

@@ -22,14 +22,29 @@ Press **G**, or rebind the directory action in Controls. The list contains known
 machine metadata; it is not guaranteed to include every historical unloaded machine.
 Visit an older machine to let it register, or use the [offline backfill](BACKFILL.md).
 
-Rows show only the machine name and owner on the left, with payment/output icons
-and quantities on the right. Receive/Pay text and routine status lines are not
-repeated in the row. Hover details and F1 retain full offer/status information;
-actual access failures still appear when opening a trade.
+Rows show the machine name and owner on the left, and what you pay and receive on
+either side of the arrow. Click a row to select it. The panel on the right then
+shows its full offer, owner, location and distance; on narrow screens, hover over
+the row instead. F1 adds machine, owner and item identifiers. A red name marks a
+machine that cannot be opened, and the panel gives the reason.
 Hover over icons for quantities and matching constraints. Some custom-NBT items
 use generic icons. Cached offers and stock can differ from the live target.
-Click a row, or select it with the keyboard and press Enter, to open the current
-remote trade. **Opening is not purchasing.** Confirm the actual offer before buying.
+Double-click a row, press Enter or use **Open trade** to open the current remote
+trade. **Opening is not purchasing.** Confirm the actual offer before buying.
+
+### Tabs, sorting and search scope (port.21)
+
+**My machines** lists the machines you own. The number on each tab is its total
+without the search; very narrow screens hide the numbers.
+
+The **Sort** button switches between machine name, owner and nearest. Unnamed
+machines follow the named ones. Nearest lists your dimension first, by distance
+from where you were when the list was loaded; use Refresh after moving. The choice
+is kept until you close the game.
+
+The **Search** button chooses what the search text is compared with: everything,
+only items you would receive (**sold**) or only items you would pay (**paid**).
+It has no effect while the search field is empty.
 
 Remote opening checks live machine identity and protection. Bounded temporary
 loading can take several seconds or fail because of unavailable regions, capacity,
@@ -42,7 +57,7 @@ and Ore groups, as well as machine/owner labels. Recorded names use the server's
 language, not every client-language translation. Machines without previews cannot
 match item names. Clear the search to find them by machine/owner instead.
 
-Returning with the Back button or Escape restores tab, search, page, scroll and
+Returning with the Back button or Escape restores tab, search, scope, sorting, page, scroll and
 the same UUID/address selection after fresh server validation. Replacements are
 not silently selected. The history is only for this return path, not persisted
 across game restarts or shared across servers.
@@ -53,10 +68,10 @@ across game restarts or shared across servers.
 |---|---|
 | Ctrl+F | Focus search |
 | Tab / Shift+Tab | Cycle focus through search, list and enabled buttons |
-| Up / Down | Select a row when list is focused |
+| Up / Down | Select a row; also moves from the search field or a button to the list |
 | Home / End | First / last row on the current page |
-| PageUp / PageDown | Previous / next page when list is focused |
-| F | Add/remove the selected machine from personal favorites, with the list focused |
+| PageUp / PageDown | Previous / next page |
+| F | Add/remove the selected machine from personal favorites, outside the search field |
 | Enter | Leave search for list; open selected trade; activate focused button |
 | Escape | Close directory; return from trade; close details panel |
 | F1 | Open/close full error details, selected offer and help |
@@ -81,10 +96,9 @@ different items is not currency conversion: use the breakdown for actual costs.
 
 ## Personal favorites
 
-Click **[+]** next to a machine to add it, or **[*]** to remove it. The marker changes
-only favorites and never purchases. Clicking the rest of the row still opens the
-trade. Keyboard users can select a row with arrows and press **F** while the list
-is focused. Typing F inside the search field continues to type normally. Since
+Click the **star** next to a machine to add or remove it. The star changes only
+favorites and never purchases. Machines with an unverified or duplicate identity
+have no star. Keyboard users can select a row with arrows and press **F**. Typing F inside the search field continues to type normally. Since
 `0.3.4-port.18` (2026-11-19), toggling a favorite keeps your current directory
 page, scroll offset, and row selection (stepping back one page automatically if
 you remove the last favorite on a page past page 1 of **Favorites**).

@@ -13,7 +13,11 @@ public final class MachineDirectoryData extends WorldSavedData {
     private final Set<UUID> specialMachines = new TreeSet<>();
     private final Map<MachineAddress, MachineDirectoryEntry> entries = new TreeMap<>(MachineAddress.ORDER);
     private final DirectoryPager pager = new DirectoryPager(this);
+    // Kept sorted while indexing, so serving a page never sorts the whole directory in one tick.
+    private final NavigableSet<MachineDirectoryEntry> byName = new TreeSet<>(DirectorySort.BY_NAME);
+    private final NavigableSet<MachineDirectoryEntry> byOwner = new TreeSet<>(DirectorySort.BY_OWNER);
     private final Map<UUID, Set<MachineAddress>> identities = new HashMap<>();
+    private final Map<UUID, Set<MachineAddress>> owners = new HashMap<>();
     private final Map<String, Set<MachineAddress>> chunks = new HashMap<>();
     private final Set<MachineAddress> pending = new LinkedHashSet<>();
     private UUID worldId;
@@ -77,30 +81,54 @@ public final class MachineDirectoryData extends WorldSavedData {
         if (id == null || !specialMachines.remove(id)) return false;
         markDirty(); revision++; return true;
     }
-    Iterator<MachineDirectoryEntry> orderedRecords() { return entries.values().iterator(); }
-    Iterator<MachineDirectoryEntry> orderedSpecialRecords() { return orderedRecordsFor(specialMachines); }
-    Iterator<MachineDirectoryEntry> orderedRecordsFor(Collection<UUID> ids) {
-        if (ids.isEmpty()) return Collections.emptyIterator();
+    /** NEAREST depends on the player, so the pager orders those records itself. */
+    Iterator<MachineDirectoryEntry> orderedRecords(DirectorySort sort) {
+        return sort == DirectorySort.NAME ? byName.iterator()
+                : sort == DirectorySort.OWNER ? byOwner.iterator() : entries.values().iterator();
+    }
+    Iterator<MachineDirectoryEntry> orderedSpecialRecords(DirectorySort sort) { return orderedRecordsFor(specialMachines, sort); }
+    Iterator<MachineDirectoryEntry> orderedRecordsFor(Collection<UUID> ids, DirectorySort sort) {
+        List<Set<MachineAddress>> groups = new ArrayList<>();
+        for (UUID id : ids) {
+            Set<MachineAddress> found = identities.get(id);
+            if (found != null) groups.add(found);
+        }
+        return orderedGroups(groups, sort);
+    }
+    Iterator<MachineDirectoryEntry> orderedRecordsOwnedBy(UUID owner, DirectorySort sort) {
+        Set<MachineAddress> found = owners.get(owner);
+        return orderedGroups(found == null ? Collections.emptyList() : Collections.singletonList(found), sort);
+    }
+    /** Address groups are disjoint. Oversized selections fall back to a full scan that the pager filters. */
+    private Iterator<MachineDirectoryEntry> orderedGroups(List<Set<MachineAddress>> groups, DirectorySort sort) {
         int matched = 0;
-        for (UUID id : ids) {
-            Set<MachineAddress> found = identities.get(id);
-            if (found != null) {
-                matched += found.size();
-                if (matched > DirectoryPager.RECORDS_PER_TICK) return entries.values().iterator();
-            }
+        for (Set<MachineAddress> group : groups) {
+            matched += group.size();
+            if (matched > DirectoryPager.RECORDS_PER_TICK) return orderedRecords(sort);
         }
-        if (matched == 0) return Collections.emptyIterator();
-        TreeSet<MachineAddress> addresses = new TreeSet<>(MachineAddress.ORDER);
-        for (UUID id : ids) {
-            Set<MachineAddress> found = identities.get(id);
-            if (found != null) addresses.addAll(found);
-        }
-        List<MachineDirectoryEntry> ordered = new ArrayList<>(addresses.size());
-        for (MachineAddress address : addresses) {
-            MachineDirectoryEntry entry = entries.get(address);
-            if (entry != null) ordered.add(entry);
-        }
+        List<MachineDirectoryEntry> ordered = new ArrayList<>(matched);
+        for (Set<MachineAddress> group : groups) for (MachineAddress address : group) ordered.add(entries.get(address));
+        if (sort != DirectorySort.NEAREST)
+            ordered.sort(sort == DirectorySort.NAME ? DirectorySort.BY_NAME : DirectorySort.BY_OWNER);
         return ordered.iterator();
+    }
+    /** Index lookups only: at most 256 favorites and 256 shared machines. */
+    List<Integer> tabTotals(UUID player, Collection<UUID> favorites) {
+        Set<MachineAddress> mine = owners.get(player);
+        Integer[] totals = new Integer[DirectoryTab.values().length];
+        totals[DirectoryTab.ALL.ordinal()] = entries.size();
+        totals[DirectoryTab.ECONOMY.ordinal()] = countIdentities(specialMachines);
+        totals[DirectoryTab.FAVORITES.ordinal()] = countIdentities(favorites);
+        totals[DirectoryTab.MINE.ordinal()] = mine == null ? 0 : mine.size();
+        return Arrays.asList(totals);
+    }
+    private int countIdentities(Collection<UUID> ids) {
+        int count = 0;
+        for (UUID id : ids) {
+            Set<MachineAddress> found = identities.get(id);
+            if (found != null) count += found.size();
+        }
+        return count;
     }
     public boolean hasIdentityConflict(UUID id) {
         Set<MachineAddress> locations = identities.get(id);
@@ -179,11 +207,18 @@ public final class MachineDirectoryData extends WorldSavedData {
         entries.put(entry.address, entry); index(entry); markDirty(); revision++;
     }
     private void index(MachineDirectoryEntry entry) {
+        byName.add(entry); byOwner.add(entry);
         if (entry.machineId != null) identities.computeIfAbsent(entry.machineId, k -> new HashSet<>()).add(entry.address);
+        if (entry.ownerId != null) owners.computeIfAbsent(entry.ownerId, k -> new HashSet<>()).add(entry.address);
         chunks.computeIfAbsent(chunkKey(entry.address), k -> new HashSet<>()).add(entry.address);
     }
+    private void clearEntries() {
+        entries.clear(); byName.clear(); byOwner.clear(); identities.clear(); owners.clear(); chunks.clear();
+    }
     private void unindex(MachineDirectoryEntry entry) {
+        byName.remove(entry); byOwner.remove(entry);
         if (entry.machineId != null) removeIndex(identities, entry.machineId, entry.address);
+        if (entry.ownerId != null) removeIndex(owners, entry.ownerId, entry.address);
         removeIndex(chunks, chunkKey(entry.address), entry.address);
     }
     private static <T> void removeIndex(Map<T, Set<MachineAddress>> index, T key, MachineAddress address) {
@@ -195,7 +230,7 @@ public final class MachineDirectoryData extends WorldSavedData {
     private void requireSupported() { if (!supported) throw new IllegalStateException(problem); }
 
     @Override public void readFromNBT(NBTTagCompound tag) {
-        entries.clear(); identities.clear(); chunks.clear(); pending.clear(); specialMachines.clear(); supported = false;
+        clearEntries(); pending.clear(); specialMachines.clear(); supported = false;
         worldId = null; manifestDigest = ""; backfillComplete = false; preserved = tag.copy(); revision++;
         try {
             int format = tag.getInteger("Format");
@@ -242,7 +277,7 @@ public final class MachineDirectoryData extends WorldSavedData {
             // One bounded restart pass covers those too, and skips every unloaded target.
             pending.addAll(entries.keySet());
         } catch (IllegalArgumentException ex) {
-            entries.clear(); identities.clear(); chunks.clear(); specialMachines.clear(); worldId = null; problem = ex.getMessage();
+            clearEntries(); specialMachines.clear(); worldId = null; problem = ex.getMessage();
         }
         setDirty(false); // Unknown/corrupt payloads are not automatically rewritten.
     }

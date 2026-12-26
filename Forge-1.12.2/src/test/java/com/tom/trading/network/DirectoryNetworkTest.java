@@ -236,4 +236,69 @@ public class DirectoryNetworkTest {
             assertEquals("Server Shops", decoded.page.specialTabName);
         } finally { bytes.release(); }
     }
+    @Test public void sortScopeAndOriginRoundTripAndOnlyNearestCarriesAnOrigin() {
+        MachineAddress origin = new MachineAddress(-7, -29999999, 200, 12);
+        for (DirectorySort sort : DirectorySort.values()) for (SearchScope scope : SearchScope.values()) {
+            MachineAddress expected = sort == DirectorySort.NEAREST ? origin : null;
+            DirectoryQuery query = new DirectoryQuery(UUID.randomUUID(), 3, -7, 0, null, 0, "iron", DirectoryTab.MINE,
+                    null, false, sort, scope, expected);
+            ByteBuf bytes = Unpooled.buffer();
+            try {
+                new DirectoryNetwork.RequestPage(query).toBytes(bytes);
+                DirectoryNetwork.RequestPage decoded = new DirectoryNetwork.RequestPage(); decoded.fromBytes(bytes.duplicate());
+                assertTrue(decoded.valid); assertEquals(sort, decoded.query.sort); assertEquals(scope, decoded.query.scope);
+                assertEquals(expected, decoded.query.origin); assertEquals(DirectoryTab.MINE, decoded.query.tab);
+                for (int n = 0; n < bytes.readableBytes(); n++) {
+                    DirectoryNetwork.RequestPage cut = new DirectoryNetwork.RequestPage(); cut.fromBytes(bytes.slice(0, n)); assertFalse(cut.valid);
+                }
+            } finally { bytes.release(); }
+        }
+        for (MachineAddress wrong : Arrays.asList(null, new MachineAddress(0, 1, 1, 1))) {
+            try {
+                new DirectoryQuery(UUID.randomUUID(), 3, -7, 0, null, 0, "", DirectoryTab.ALL, null, false,
+                        DirectorySort.NEAREST, SearchScope.ANY, wrong); fail();
+            } catch (IllegalArgumentException expected) { }
+        }
+        try {
+            new DirectoryQuery(UUID.randomUUID(), 3, -7, 0, null, 0, "", DirectoryTab.ALL, null, false,
+                    DirectorySort.NAME, SearchScope.ANY, origin); fail();
+        } catch (IllegalArgumentException expected) { }
+    }
+    @Test public void largestRequestWithAnOriginFitsAndAnImpossibleOriginIsRejected() {
+        String search = String.join("", Collections.nCopies(64, "\uD83D\uDED2"));
+        DirectoryQuery query = new DirectoryQuery(UUID.randomUUID(), Long.MAX_VALUE, -7, DirectoryQuery.MAX_PAGE, UUID.randomUUID(),
+                Long.MAX_VALUE, search, DirectoryTab.ALL, UUID.randomUUID(), true, DirectorySort.NEAREST, SearchScope.PAID,
+                new MachineAddress(-7, 30000000, 255, -30000000));
+        ByteBuf bytes = Unpooled.buffer();
+        try {
+            new DirectoryNetwork.RequestPage(query).toBytes(bytes);
+            assertTrue(bytes.readableBytes() <= DirectoryNetwork.MAX_REQUEST_BYTES);
+            DirectoryNetwork.RequestPage decoded = new DirectoryNetwork.RequestPage(); decoded.fromBytes(bytes.duplicate());
+            assertTrue(decoded.valid); assertEquals(query.origin, decoded.query.origin);
+            // Trailing layout: origin x/y/z, favorite flag + UUID, favorite value, tab.
+            int y = bytes.writerIndex() - 1 - 1 - 17 - 8;
+            assertEquals(255, bytes.getInt(y)); bytes.setInt(y, 256);
+            DirectoryNetwork.RequestPage outside = new DirectoryNetwork.RequestPage(); outside.fromBytes(bytes); assertFalse(outside.valid);
+        } finally { bytes.release(); }
+    }
+    @Test public void tabTotalsRoundTripSurviveTheTabNameAndRejectImpossibleCounts() {
+        DirectoryPage page = new DirectoryPage(query(""), DirectoryPage.Result.OK, UUID.randomUUID(), 1, 0, false,
+                Collections.emptyList(), "", Arrays.asList(19, 9, 4, MachineDirectoryData.MAX_ENTRIES)).withSpecialTabName("Shops");
+        ByteBuf bytes = Unpooled.buffer();
+        try {
+            new DirectoryNetwork.Page(page).toBytes(bytes);
+            DirectoryNetwork.Page decoded = new DirectoryNetwork.Page(); decoded.fromBytes(bytes.duplicate());
+            assertTrue(decoded.valid); assertEquals(page.tabTotals, decoded.page.tabTotals); assertEquals("Shops", decoded.page.specialTabName);
+            for (int n = 0; n < bytes.readableBytes(); n++) {
+                DirectoryNetwork.Page cut = new DirectoryNetwork.Page(); cut.fromBytes(bytes.slice(0, n)); assertFalse(cut.valid);
+            }
+        } finally { bytes.release(); }
+        for (List<Integer> wrong : Arrays.asList(Arrays.asList(1, 2, 3), Arrays.asList(-1, 0, 0, 0),
+                Arrays.asList(0, 0, 0, MachineDirectoryData.MAX_ENTRIES + 1))) {
+            try { new DirectoryPage(query(""), DirectoryPage.Result.OK, UUID.randomUUID(), 1, 0, false, Collections.emptyList(), "", wrong); fail(); }
+            catch (IllegalArgumentException expected) { }
+        }
+        try { new DirectoryPage(query(""), DirectoryPage.Result.BUSY, null, 0, 0, false, Collections.emptyList(), "", Arrays.asList(0, 0, 0, 0)); fail(); }
+        catch (IllegalArgumentException expected) { }
+    }
 }

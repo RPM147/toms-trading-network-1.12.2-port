@@ -1,5 +1,11 @@
 # Validation scope and source preparation
 
+## Port.21 — 2026-12-26
+
+All 329 automated tests passed with Java 8 on Windows. New tests cover every sort order across pages, other dimensions and reloads, search scopes and their cache, the owner tab, tab counts, the changed packets and the screen geometry at seven screen sizes. The packaged JAR passed `verifyReleaseArtifact`.
+
+The new directory was also run in a development client with a temporary singleplayer world of up to 63 machines. Selection, double-click opening, returning from a trade, sorting, scopes, tabs, favorites, paging, scroll bar dragging and keyboard use were driven by a script, and screenshots were checked at GUI sizes from 320x240 to 960x531 in Turkish, English and Spanish. No purchase was made in that run. A dedicated server, several players and a full modpack are not tested yet.
+
 ## Port.20 — 2026-12-25
 
 All 305 automated tests passed with Java 8 on Windows. Three new tests cover keeping the machine and its contents when its block state turns in a real chunk, refusing wrench rotation, and refusing destruction by the Wither and Ender Dragon. All three fail against the port.19 code. The packaged JAR passed `verifyReleaseArtifact`. In-game and multiplayer checks are pending.

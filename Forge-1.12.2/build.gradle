@@ -18,7 +18,7 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle'
 
-version = '0.3.4-port.20'
+version = '0.3.4-port.21'
 group = 'com.tom.trading'
 archivesBaseName = 'toms_trading_network-1.12.2'
 
@@ -324,10 +324,14 @@ tasks.register('verifyReleaseArtifact') {
                 'com/tom/trading/directory/MachineDirectoryData.class',
                 'com/tom/trading/directory/DirectoryPager.class',
                 'com/tom/trading/directory/DirectoryTab.class',
+                'com/tom/trading/directory/DirectorySort.class',
+                'com/tom/trading/directory/SearchScope.class',
                 'com/tom/trading/directory/OfferPreview.class',
                 'com/tom/trading/directory/OfferPreviewCodec.class',
                 'com/tom/trading/directory/OfferPreviewCapture.class',
                 'com/tom/trading/client/DirectoryPreviewLayout.class',
+                'com/tom/trading/client/DirectoryLayout.class',
+                'com/tom/trading/client/FlatButton.class',
                 'com/tom/trading/directory/DirectoryCommand.class',
                 'com/tom/trading/directory/DirectoryImport.class',
                 'com/tom/trading/directory/PlayerFavorites.class',
@@ -381,6 +385,7 @@ tasks.register('verifyReleaseArtifact') {
                 'assets/toms_trading_network/models/item/vending_machine.json',
                 'assets/toms_trading_network/textures/blocks/vending_machine_front.png',
                 'assets/toms_trading_network/textures/blocks/vending_machine_side.png',
+                'assets/toms_trading_network/textures/gui/directory_icons.png',
                 'assets/toms_trading_network/textures/gui/vending_machine_config.png',
                 'assets/toms_trading_network/textures/gui/vending_machine_trading.png',
                 'com/tom/trading/proxy/CommonProxy.class',

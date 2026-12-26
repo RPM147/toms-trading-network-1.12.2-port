@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.4-port.21 — New machine directory (2026-12-26)
+
+- Redesigned the directory opened with **G**. About nine machines fit on a 1080p screen at GUI scale 3 instead of three, and payment and sale icons sit directly beside the arrow.
+- A panel beside the list shows the selected machine's offer, owner, location and distance. Narrow screens show the same facts in the row tooltip.
+- One click now selects a machine. Double-click it, press Enter or use **Open trade** to open its trade.
+- Added a **My machines** tab, and machine counts on every tab.
+- The list can be sorted by name, owner or distance. It was previously ordered by coordinates.
+- The search can be limited to items that machines sell or items they ask for.
+- The previous list stays visible, dimmed, while a new page, search or favorite change loads.
+- Favorites use a star. It is not offered for machines whose identity the server cannot confirm.
+- Arrow and Page keys reach the list from the search field, tabs and buttons.
+- Technical identifiers moved from the tooltips to F1.
+
 ## 0.3.4-port.20 — Machine protection fixes (2026-12-25)
 
 - Turning a Vending Machine no longer erases its stock, earnings, offer, owner and identity.

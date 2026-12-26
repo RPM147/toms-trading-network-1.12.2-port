@@ -11,7 +11,9 @@ public final class MachineDirectoryEntry {
     public final String ownerName, name;
     public final Evidence evidence;
     public final OfferPreview preview;
-    private final String searchText;
+    /** Folded labels for ordering; empty when the machine has no custom name or known owner name. */
+    final String nameKey, ownerKey;
+    private final String labelText, saleText, paymentText;
 
     public MachineDirectoryEntry(MachineAddress address, UUID machineId, UUID ownerId,
                                  String ownerName, String name, Evidence evidence) {
@@ -25,16 +27,26 @@ public final class MachineDirectoryEntry {
         this.evidence = Objects.requireNonNull(evidence);
         this.preview = Objects.requireNonNull(preview);
         if (evidence != Evidence.OBSERVED && preview.known) throw new IllegalArgumentException("Unverified preview");
-        StringBuilder searchable = new StringBuilder(this.ownerName).append('\n').append(this.name)
-                .append('\n').append(ownerId == null ? "" : ownerId.toString());
-        for (OfferPreview.Item item : preview.sale) appendItem(searchable, item);
-        for (OfferPreview.Item item : preview.payment) appendItem(searchable, item);
-        searchText = DirectoryText.fold(searchable.toString());
+        nameKey = DirectoryText.fold(this.name); ownerKey = DirectoryText.fold(this.ownerName);
+        labelText = DirectoryText.fold(this.ownerName + '\n' + this.name + '\n' + (ownerId == null ? "" : ownerId.toString()));
+        saleText = itemText(preview.sale); paymentText = itemText(preview.payment);
         if (evidence == Evidence.OBSERVED && machineId == null)
             throw new IllegalArgumentException("Observed machine needs an identity");
     }
 
-    boolean matchesSearch(String normalized) { return searchText.contains(normalized); }
+    boolean matchesSearch(String normalized) { return matchesSearch(normalized, SearchScope.ANY); }
+    /** Search text cannot contain the line breaks between labels, so matches never span two of them. */
+    boolean matchesSearch(String normalized, SearchScope scope) {
+        if (normalized.isEmpty()) return true;
+        return (scope != SearchScope.PAID && saleText.contains(normalized))
+                || (scope != SearchScope.SOLD && paymentText.contains(normalized))
+                || (scope == SearchScope.ANY && labelText.contains(normalized));
+    }
+    private static String itemText(java.util.List<OfferPreview.Item> items) {
+        StringBuilder text = new StringBuilder();
+        for (OfferPreview.Item item : items) appendItem(text, item);
+        return DirectoryText.fold(text.toString());
+    }
     private static void appendItem(StringBuilder text, OfferPreview.Item item) {
         text.append('\n').append(item.name).append('\n').append(item.itemId)
                 .append('\n').append(item.itemId.replace('_', ' ')).append('\n').append(item.oreName);

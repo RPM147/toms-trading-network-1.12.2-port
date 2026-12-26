@@ -168,6 +168,22 @@ Never weaken authorization or quotas to make an unavailable target appear usable
   and `PurchaseTotalsDisplay.Cache` caches per-frame quotes in `GuiMachine` and
   `GuiRemoteTrading` keyed by view reference, `offerRevision`, and batch string.
 
+## Port.21 updates
+
+- `DirectoryQuery` carries a `DirectorySort`, a `SearchScope` and, only for
+  `NEAREST`, an origin address. The origin orders the reply and grants nothing. The
+  client keeps it for all pages of one listing so moving cannot reorder them.
+- `MachineDirectoryData` keeps name and owner orders sorted while indexing, plus an
+  owner index. Serving a page never sorts the whole directory. `DirectoryPager`
+  orders `NEAREST` with a heap limited to the requested page, within the existing
+  per-tick record limit, and never puts those results in the shared search cache.
+- The `MINE` tab filters by the authenticated player's UUID, never by a client field.
+- Successful pages include the unsearched count of each tab, read from the indexes.
+- `DirectoryLayout` and `DirectoryPreviewLayout` hold the screen geometry without
+  Minecraft classes, so drawing and hit testing share one tested source.
+- Saved directory, tile, preview and favorite formats are unchanged. The wire
+  format changed, so every peer needs the same version.
+
 ## Build invariants
 
 Java 8 bytecode, pinned Forge/Gradle/mappings, no bundled optional dependencies,

@@ -11,7 +11,7 @@ Maintained by [RPM147](https://github.com/RPM147). Canonical source:
 
 ## Status
 
-Current release (2026-12-25): [0.3.4-port.20 on GitHub Releases](https://github.com/RPM147/toms-trading-network-1.12.2-port/releases/tag/v0.3.4-port.20).
+Current release (2026-12-26): [0.3.4-port.21 on GitHub Releases](https://github.com/RPM147/toms-trading-network-1.12.2-port/releases/tag/v0.3.4-port.21).
 Download the release JAR, not the source ZIP. This is not a CurseForge or Modrinth approval. The maintainer
 reports 5–6 hours of multiplayer use with friends of the pre-port.13 build. This is
 user-reported experience, not a runtime test of the new package. Automated and
@@ -24,8 +24,9 @@ manual verification have different scopes; see [validation](docs/VALIDATION.md).
 - Sided automation, Ore Dictionary payment filters and optional JEI / The One Probe integration.
 - Rebindable **G** key opens a server-wide directory of known machines and owners.
 - Product/payment previews and search by recorded item, machine or owner name.
-- Clean directory rows: machine name and owner on the left, trade icons and
-  quantities on the right. Full offer/status text remains in hover details and F1.
+- Compact directory rows with a panel for the selected machine's offer, owner, location and distance.
+- Sorting by machine name, owner or distance, and search limited to sold or requested items.
+- A **My machines** tab, and machine counts on every tab.
 - Remote trade-only access with bounded temporary chunk loading and live target checks.
 - Optional public chat receipts for successful trades.
 - Rotating server transaction logs with actual paid/delivered quantities, independent of chat.
@@ -33,7 +34,7 @@ manual verification have different scopes; see [validation](docs/VALIDATION.md).
   Quill, then right-click the bound book to read recent trades. Anyone holding
   that book can read it; only the owner can create the binding.
 - Selected-batch purchase totals in local and remote trading, with an item-by-item breakdown.
-- Personal, world-specific favorites: use [+]/[*] in the directory or press F on a selected row.
+- Personal, world-specific favorites: click the star in the directory or press F on a selected row.
 - A server-managed shared tab for selected machine UUIDs, with a configurable name
   (defaults to **Currency & Tax**).
 - Search/tab/page/scroll restoration after returning from a trade, keyboard navigation
@@ -45,13 +46,10 @@ Browsing does not load chunks. Old machines may need discovery before appearing.
 
 ## Screenshots
 
-Actual gameplay screenshots supplied by the maintainer. Some player names have
-been redacted for privacy. Modpack-specific items, including the pictured coins,
-come from other mods; this port does not add a currency item system.
+The two directory screenshots show the port.21 screen in a test world with sample
+machines. The others are gameplay screenshots of earlier versions supplied by the maintainer.
 The AI-generated project icon above is branding artwork, not an in-game render.
-Screenshots show an earlier version; port.15 removes the repeated Receive/Pay
-and status lines from directory rows while retaining the right-hand trade previews.
-Port.16 adds favorite markers/a third tab and totals to trading; these are not shown in the older screenshots.
+Purchase totals, added to the trade screen in port.16, are not shown in the older screenshots.
 
 ### Vending machines in the world
 
@@ -62,14 +60,14 @@ Port.16 adds favorite markers/a third tab and totals to trading; these are not s
 Browse recorded offers with product/payment previews and search by item, machine
 or owner. Opening a listing performs fresh access and offer checks.
 
-![Machine directory with product and payment previews; player names redacted](images/remote%20buy%20page.png)
+![Machine directory with tabs, search, sorting, compact offers and the selected machine's details](images/directory.png)
 
 ### Shared Currency & Tax tab
 
 Administrators choose which machines appear in this shared category. These are
 server-configured trades, not automatic tax collection.
 
-![Currency and Tax tab with server-configured machines; player names redacted](images/currency%20and%20tax%20page.png)
+![Currency and Tax tab listing two selected machines](images/directory%20shared%20tab.png)
 
 ### Remote trading
 
@@ -134,8 +132,8 @@ The trade screen shows selected-batch item totals below the offer icons. Hover
 there or press **F1** for each item's total payment/output. This is a requested
 quantity preview, not a guarantee of stock or a conversion between currencies.
 
-In the directory, click **[+]** to favorite a machine and **[*]** to remove it;
-with the list focused, **F** changes the selected row. Open **Favorites** to browse
+In the directory, click the **star** beside a machine to add or remove a favorite,
+or press **F** on the selected row. Open **Favorites** to browse
 your own saved selection. It is separate from the administrator-managed shared tab.
 
 The server records completed trades in

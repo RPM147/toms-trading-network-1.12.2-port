@@ -120,4 +120,60 @@ public class DirectoryClientStateTest {
         assertFalse(state.waiting());
         assertEquals("busy", state.status());
     }
+    @Test public void sortChangesRefetchTheFirstPageAndRepliesForTheOldOrderAreIgnored() {
+        DirectoryClientState state = new DirectoryClientState(0, NOW);
+        DirectoryQuery byName = state.poll(NOW); assertEquals(DirectorySort.NAME, byName.sort); assertNull(byName.origin);
+        state.setSort(DirectorySort.OWNER, NOW);
+        assertFalse(state.accept(response(byName), NOW));
+        DirectoryQuery byOwner = state.poll(NOW + 600_000_000L);
+        assertEquals(DirectorySort.OWNER, byOwner.sort); assertNull(byOwner.expectedWorld);
+        DirectoryQuery forged = new DirectoryQuery(byOwner.screenId, byOwner.requestId, 0, 0, null, 0, "");
+        assertFalse(state.accept(response(forged), NOW)); assertTrue(state.accept(response(byOwner), NOW));
+        state.setSort(DirectorySort.OWNER, NOW); assertFalse(state.waiting());
+    }
+    @Test public void nearestKeepsItsStartingPointAcrossPagesAndTakesANewOneOnRefresh() {
+        MachineAddress start = new MachineAddress(0, 10, 64, 10), moved = new MachineAddress(0, 90, 64, 10);
+        DirectoryClientState state = new DirectoryClientState(0, NOW);
+        state.setSort(DirectorySort.NEAREST, NOW); state.setPosition(start);
+        DirectoryQuery first = state.poll(NOW); assertEquals(start, first.origin);
+        UUID world = UUID.randomUUID(); List<DirectoryPage.Row> rows = new ArrayList<>();
+        for (int i = 0; i < 50; i++) rows.add(new DirectoryPage.Row(new MachineDirectoryEntry(new MachineAddress(0, i, 64, 1),
+                UUID.randomUUID(), null, "", "", MachineDirectoryEntry.Evidence.OBSERVED), DirectoryPage.State.RECORDED));
+        assertTrue(state.accept(new DirectoryPage(first, DirectoryPage.Result.OK, world, 1, 60, false, rows), NOW));
+        state.setPosition(moved); state.setPosition(new MachineAddress(5, 0, 0, 0));
+        state.turnPage(1, NOW);
+        DirectoryQuery second = state.poll(NOW + 600_000_000L);
+        assertEquals(1, second.page); assertEquals(start, second.origin);
+        state.refresh(NOW);
+        assertEquals(moved, state.poll(NOW + 1_200_000_000L).origin);
+    }
+    @Test public void scopeRefetchesOnlyWhenThereIsSomethingToSearch() {
+        DirectoryClientState state = new DirectoryClientState(0, NOW);
+        state.accept(response(state.poll(NOW)), NOW);
+        state.setScope(SearchScope.SOLD, NOW); assertFalse(state.waiting()); assertEquals(SearchScope.SOLD, state.scope());
+        state.setSearch("iron", NOW);
+        DirectoryQuery sold = state.poll(NOW + 600_000_000L); assertEquals(SearchScope.SOLD, sold.scope);
+        state.accept(response(sold), NOW);
+        state.setScope(SearchScope.PAID, NOW); assertTrue(state.waiting()); assertNull(state.page());
+        assertEquals(SearchScope.PAID, state.poll(NOW + 1_200_000_000L).scope);
+    }
+    @Test public void returningFromATradeRestoresOrderAndScope() {
+        DirectoryClientState state = new DirectoryClientState(0, NOW);
+        state.setSort(DirectorySort.NEAREST, NOW); state.setScope(SearchScope.PAID, NOW); state.setSearch("iron", NOW);
+        state.accept(response(state.poll(NOW + 600_000_000L)), NOW);
+        DirectoryClientState returned = new DirectoryClientState(0, NOW); returned.restore(state.bookmark(0), NOW);
+        assertEquals(DirectorySort.NEAREST, returned.sort()); assertEquals(SearchScope.PAID, returned.scope());
+        DirectoryQuery query = returned.poll(NOW); assertEquals("iron", query.search); assertEquals(SearchScope.PAID, query.scope);
+    }
+    @Test public void tabTotalsStayVisibleWhileAnotherListingLoadsAndErrorsDoNotClearThem() {
+        DirectoryClientState state = new DirectoryClientState(0, NOW);
+        assertEquals(-1, state.tabTotal(DirectoryTab.ALL));
+        DirectoryQuery first = state.poll(NOW);
+        state.accept(new DirectoryPage(first, DirectoryPage.Result.OK, UUID.randomUUID(), 1, 0, false, Collections.emptyList(), "",
+                Arrays.asList(7, 3, 2, 1)), NOW);
+        assertEquals(7, state.tabTotal(DirectoryTab.ALL)); assertEquals(1, state.tabTotal(DirectoryTab.MINE));
+        state.setTab(DirectoryTab.MINE, NOW); assertEquals(3, state.tabTotal(DirectoryTab.ECONOMY));
+        state.accept(new DirectoryPage(state.poll(NOW + 600_000_000L), DirectoryPage.Result.BUSY, null, 0, 0, false, Collections.emptyList()), NOW);
+        assertEquals(2, state.tabTotal(DirectoryTab.FAVORITES));
+    }
 }

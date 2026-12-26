@@ -4,19 +4,35 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class DirectoryPreviewLayoutTest {
-    @Test public void allEightIconsAndFourDigitCountCellsFitWithoutOverlapAtBothWidths() {
-        for (int width : new int[]{272, 439, 440, 676}) {
-            DirectoryPreviewLayout layout = new DirectoryPreviewLayout(width);
-            assertTrue(layout.previewWidth < width);
-            for (boolean sale : new boolean[]{false, true}) for (int i = 0; i < 4; i++) {
-                int x = layout.iconX(0, sale, i), y = layout.iconY(0, i);
-                assertTrue(x - 5 >= 0); assertTrue(x + 22 <= layout.previewWidth);
-                assertTrue(y >= 15); assertTrue(y + 18 <= layout.rowHeight);
-                assertTrue(layout.contains(x, y, x, y)); assertFalse(layout.contains(x, y, x + 22, y));
-                for (int j = i + 1; j < 4; j++)
-                    assertFalse(layout.contains(x, y, layout.iconX(0, sale, j), layout.iconY(0, j)));
+    @Test public void offersTouchTheArrowWithoutOverlapForEveryItemCount() {
+        for (int width : new int[]{288, 300, 420}) for (int payments = 0; payments <= 4; payments++) for (int sales = 0; sales <= 4; sales++) {
+            DirectoryPreviewLayout layout = new DirectoryPreviewLayout(width, payments, sales);
+            for (int count = 1; count <= payments; count++) {
+                for (int i = 0; i < count; i++) {
+                    int x = layout.iconX(false, i, count);
+                    assertTrue(x - 1 >= DirectoryPreviewLayout.STAR_WIDTH + layout.nameWidth);
+                    if (i > 0) assertEquals(DirectoryPreviewLayout.CELL, x - layout.iconX(false, i - 1, count));
+                }
+                int last = layout.iconX(false, count - 1, count) + 17;
+                assertTrue(last <= layout.arrowX() && last >= layout.arrowX() - 2);
             }
-            assertTrue(layout.iconX(0, true, 0) - 5 > layout.arrowX(0) + 12);
+            for (int count = 1; count <= sales; count++) {
+                assertTrue(layout.iconX(true, 0, count) - 1 >= layout.arrowX() + 14);
+                assertTrue(layout.iconX(true, count - 1, count) + 17 <= width);
+            }
         }
+    }
+    @Test public void simpleListingsGiveTheFreedSpaceToTheNameAndTheFullestOfferStillLeavesReadableRoom() {
+        DirectoryPreviewLayout simple = new DirectoryPreviewLayout(288, 1, 1), full = new DirectoryPreviewLayout(288, 4, 4);
+        assertEquals(simple.nameWidth, full.nameWidth + 6 * DirectoryPreviewLayout.CELL);
+        assertTrue(full.nameWidth >= 85);
+        assertEquals(1, new DirectoryPreviewLayout(288, 0, 0).paymentColumns);
+        assertEquals(4, new DirectoryPreviewLayout(288, 9, 9).saleColumns);
+    }
+    @Test public void iconHitBoxesAreInsideTheRow() {
+        int y = DirectoryPreviewLayout.iconY(100);
+        assertTrue(y - 1 >= 100 && y + 17 <= 100 + DirectoryPreviewLayout.ROW_HEIGHT);
+        assertTrue(DirectoryPreviewLayout.contains(50, y, 50, y));
+        assertFalse(DirectoryPreviewLayout.contains(50, y, 50 + DirectoryPreviewLayout.CELL, y));
     }
 }

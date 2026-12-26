@@ -59,6 +59,8 @@ public final class DirectoryNetwork {
                 b.writeBoolean(row.favorite);
                 OfferPreviewCodec.write(b, entry.preview);
             }
+            b.writeBoolean(!page.tabTotals.isEmpty());
+            for (int count : page.tabTotals) b.writeVarInt(count);
             if (bytes.writerIndex() - start > MAX_PAGE_BYTES) throw new IllegalArgumentException("Directory page exceeds limit");
         }
         @Override public void fromBytes(ByteBuf bytes) {
@@ -82,7 +84,9 @@ public final class DirectoryNetwork {
                     OfferPreview preview = OfferPreviewCodec.read(b);
                     rows.add(new DirectoryPage.Row(new MachineDirectoryEntry(address, machineId, ownerId, owner, name, evidence, preview), state, favorite));
                 }
-                page = new DirectoryPage(query, result, worldId, revision, total, complete, rows, specialTabName);
+                List<Integer> tabTotals = new ArrayList<>();
+                if (bool(b)) for (int i = 0; i < DirectoryTab.values().length; i++) tabTotals.add(b.readVarInt());
+                page = new DirectoryPage(query, result, worldId, revision, total, complete, rows, specialTabName, tabTotals);
                 valid = !b.isReadable();
             } catch (RuntimeException malformed) { valid = false; }
         }
@@ -90,15 +94,21 @@ public final class DirectoryNetwork {
     private static void writeQuery(PacketBuffer b, DirectoryQuery query) {
         b.writeUniqueId(query.screenId); b.writeLong(query.requestId); b.writeInt(query.playerDimension);
         b.writeVarInt(query.page); optionalUuid(b, query.expectedWorld); b.writeLong(query.expectedRevision); b.writeString(query.search);
+        b.writeByte(query.sort.ordinal()); b.writeByte(query.scope.ordinal());
+        if (query.origin != null) { b.writeInt(query.origin.x); b.writeInt(query.origin.y); b.writeInt(query.origin.z); }
         optionalUuid(b, query.favoriteMachine); b.writeBoolean(query.favoriteValue);
         b.writeByte(query.tab.ordinal());
     }
     private static DirectoryQuery readQuery(PacketBuffer b) {
         UUID screenId = b.readUniqueId(); long requestId = b.readLong(); int dimension = b.readInt(), page = b.readVarInt();
         UUID worldId = optionalUuid(b); long revision = b.readLong(); String search = label(b);
+        DirectorySort sort = enumeration(b, DirectorySort.values());
+        SearchScope scope = enumeration(b, SearchScope.values());
+        MachineAddress origin = sort == DirectorySort.NEAREST
+                ? new MachineAddress(dimension, b.readInt(), b.readInt(), b.readInt()) : null;
         UUID favoriteMachine = optionalUuid(b); boolean favoriteValue = bool(b);
         return new DirectoryQuery(screenId, requestId, dimension, page, worldId, revision, search,
-                enumeration(b, DirectoryTab.values()), favoriteMachine, favoriteValue);
+                enumeration(b, DirectoryTab.values()), favoriteMachine, favoriteValue, sort, scope, origin);
     }
     private static String label(PacketBuffer b) {
         String value = b.readString(DirectoryText.MAX_CHARACTERS * 2);
