@@ -2,6 +2,7 @@ package com.tom.trading.client;
 
 import com.tom.trading.BuildInfo;
 import com.tom.trading.container.ContainerMachine;
+import com.tom.trading.container.ContainerMachineConfig;
 import com.tom.trading.network.MachineNetwork;
 import com.tom.trading.item.OreFilters;
 import com.tom.trading.trade.TradeLimits;
@@ -11,19 +12,30 @@ import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.Slot;
+import net.minecraft.inventory.SlotCrafting;
+import net.minecraft.inventory.SlotFurnaceOutput;
+import net.minecraft.inventory.SlotMerchantResult;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.Optional;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+import yalter.mousetweaks.api.IMTModGuiContainer2;
 
 import java.io.IOException;
 import java.awt.Rectangle;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
 @SideOnly(Side.CLIENT)
-public final class GuiMachine extends GuiContainer {
+@Optional.Interface(iface = "yalter.mousetweaks.api.IMTModGuiContainer2", modid = "mousetweaks")
+public final class GuiMachine extends GuiContainer implements IMTModGuiContainer2 {
     private static final String PREFIX = "gui." + BuildInfo.MOD_ID + ".";
     private static final String[] FACES = {"bottom", "top", "front", "left", "back", "right"};
     private static final String[] MODES = {"-", "I", "O", "IO"};
@@ -49,18 +61,56 @@ public final class GuiMachine extends GuiContainer {
 
     private String tr(String key, Object... values) { return I18n.format(PREFIX + key, values); }
 
+    @Override public boolean MT_isMouseTweaksDisabled() { return popupSlot >= 0; }
+    @Override public boolean MT_isWheelTweakDisabled() { return false; }
+    @Override public boolean MT_isIgnored(Slot slot) { return false; }
+    @Override public Container MT_getContainer() { return inventorySlots; }
+    @Override public boolean MT_isCraftingOutput(Slot slot) {
+        return slot instanceof SlotCrafting || slot instanceof SlotFurnaceOutput || slot instanceof SlotMerchantResult
+                || (slot != null && ContainerMachine.isEarningsSlot(machine.configuration, slot.slotNumber));
+    }
+    @Override public Slot MT_getSlotUnderMouse() {
+        // 2.10 caches the disabled flag per screen, but asks for the current slot on each update.
+        if (MT_isMouseTweaksDisabled()) return null;
+        int x = Mouse.getX() * width / mc.displayWidth, y = height - Mouse.getY() * height / mc.displayHeight - 1;
+        for (Slot slot : inventorySlots.inventorySlots)
+            if (isPointInRegion(slot.xPos, slot.yPos, 16, 16, x, y) && slot.isEnabled()) return slot;
+        return null;
+    }
+    private static final class DragFields {
+        static final Field IGNORE_UP = ReflectionHelper.findField(GuiContainer.class, "ignoreMouseUp", "field_146995_H");
+        static final Field BUTTON = ReflectionHelper.findField(GuiContainer.class, "dragSplittingButton", "field_146988_G");
+    }
+    @Override public boolean MT_disableRMBDraggingFunctionality() {
+        try {
+            DragFields.IGNORE_UP.setBoolean(this, true);
+            if (!dragSplitting || DragFields.BUTTON.getInt(this) != 1) return false;
+            dragSplitting = false;
+            return true;
+        } catch (IllegalAccessException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
     @Override
     public void initGui() {
         super.initGui();
         Keyboard.enableRepeatEvents(true);
         if (machine.configuration) {
+            String previous = nameField != null && nameDirtyAt >= 0 ? nameField.getText() : machine.view.name;
+            if (nameField != null && nameField.isFocused()) nameField.setFocused(false);
             nameField = new GuiTextField(0, fontRenderer, guiLeft + 7, guiTop + 7, 110, 16);
             nameField.setMaxStringLength(128);
             nameField.setValidator(s -> s.codePointCount(0, s.length()) <= 64
                     && s.codePoints().noneMatch(c -> Character.isISOControl(c) || c == 167));
-            nameField.setText(machine.view.name);
+            nameField.setText(previous);
+            if (quantityField != null) {
+                quantityField.x = guiLeft + 86;
+                quantityField.y = guiTop + 61;
+            }
         } else {
             String previous = batchField == null ? "1" : batchField.getText();
+            if (batchField != null) batchField.setFocused(false);
             batchField = new GuiTextField(1, fontRenderer, guiLeft + 60, guiTop + 63, 34, 16);
             batchField.setMaxStringLength(Integer.toString(TradeLimits.MAX_BATCH_SIZE).length());
             batchField.setValidator(s -> s.isEmpty() || (s.matches("[0-9]{1,4}")
@@ -242,6 +292,7 @@ public final class GuiMachine extends GuiContainer {
 
     private void openPopup(int slot) {
         popupSlot = slot;
+        ((ContainerMachineConfig) machine).setSlotsCovered(true);
         nameField.setFocused(false);
         quantityField = new GuiTextField(3, fontRenderer, guiLeft + 86, guiTop + 61, 65, 16);
         quantityField.setMaxStringLength(4);
@@ -253,9 +304,15 @@ public final class GuiMachine extends GuiContainer {
     }
 
     private void closePopup() {
+        clearPopup();
+        rebuildButtons();
+    }
+
+    private void clearPopup() {
+        quantityField.setFocused(false);
+        ((ContainerMachineConfig) machine).setSlotsCovered(false);
         popupSlot = -1;
         quantityField = null;
-        rebuildButtons();
     }
 
     @Override
@@ -452,6 +509,9 @@ public final class GuiMachine extends GuiContainer {
 
     @Override
     public void onGuiClosed() {
+        if (quantityField != null) clearPopup();
+        if (nameField != null) nameField.setFocused(false);
+        if (batchField != null) batchField.setFocused(false);
         // Best effort for non-keyboard closure; normal close keys flush before sending the close packet.
         if (nameField != null && nameDirtyAt >= 0 && machine.session != 0) sendName();
         super.onGuiClosed();

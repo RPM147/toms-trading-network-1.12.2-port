@@ -2,12 +2,21 @@ package com.tom.trading.container;
 
 import com.tom.trading.tile.TileVendingMachine;
 import com.tom.trading.compat.StackLimits;
+import com.tom.trading.compat.invtweaks.MachineSections;
+import invtweaks.api.container.ChestContainer;
+import invtweaks.api.container.ContainerSection;
+import invtweaks.api.container.ContainerSectionCallback;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.items.SlotItemHandler;
+import java.util.List;
+import java.util.Map;
 
+@ChestContainer(showButtons = false, rowSize = 4)
 public final class ContainerMachineConfig extends ContainerMachine {
+    private boolean slotsCovered;
+
     public ContainerMachineConfig(EntityPlayer player, TileVendingMachine tile) {
         super(player, tile, true);
         for (int i = 0; i < 8; i++) {
@@ -38,6 +47,11 @@ public final class ContainerMachineConfig extends ContainerMachine {
         }
         addPlayerSlots(129, 187);
     }
+
+    public void setSlotsCovered(boolean covered) { slotsCovered = covered; }
+
+    @ContainerSectionCallback
+    public Map<ContainerSection, List<Slot>> sections() { return MachineSections.sections(inventorySlots, slotsCovered); }
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {

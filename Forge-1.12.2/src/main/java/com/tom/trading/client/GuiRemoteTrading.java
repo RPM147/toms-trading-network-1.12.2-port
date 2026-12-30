@@ -55,6 +55,7 @@ public final class GuiRemoteTrading extends GuiContainer {
         if (connection == null) connection = mc.getConnection();
         Keyboard.enableRepeatEvents(true);
         String previous = batch == null ? "1" : batch.getText();
+        if (batch != null) batch.setFocused(false);
         batch = new GuiTextField(0, fontRenderer, guiLeft + 60, guiTop + 63, 34, 16);
         batch.setMaxStringLength(4);
         batch.setValidator(s -> s.isEmpty() || (s.matches("[0-9]{1,4}") && Integer.parseInt(s) <= TradeLimits.MAX_BATCH_SIZE));
@@ -174,5 +175,9 @@ public final class GuiRemoteTrading extends GuiContainer {
         return x >= guiLeft + 8 && x < guiLeft + 168
                 && y >= guiTop + PurchaseTotalsDisplay.ROW_Y && y < guiTop + PurchaseTotalsDisplay.ROW_Y + 9;
     }
-    @Override public void onGuiClosed() { super.onGuiClosed(); Keyboard.enableRepeatEvents(false); }
+    @Override public void onGuiClosed() {
+        if (batch != null) batch.setFocused(false);
+        super.onGuiClosed();
+        Keyboard.enableRepeatEvents(false);
+    }
 }

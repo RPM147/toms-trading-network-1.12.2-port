@@ -1,15 +1,25 @@
 package com.tom.trading.container;
 
+import com.tom.trading.compat.invtweaks.MachineSections;
 import com.tom.trading.tile.TileVendingMachine;
+import invtweaks.api.container.ContainerSection;
+import invtweaks.api.container.ContainerSectionCallback;
+import invtweaks.api.container.InventoryContainer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
+import java.util.List;
+import java.util.Map;
 
+@InventoryContainer(showOptions = false)
 public final class ContainerMachineTrading extends ContainerMachine {
     public ContainerMachineTrading(EntityPlayer player, TileVendingMachine tile) {
         super(player, tile, false);
         addPlayerSlots(84, 142);
     }
+
+    @ContainerSectionCallback
+    public Map<ContainerSection, List<Slot>> sections() { return MachineSections.player(inventorySlots); }
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {

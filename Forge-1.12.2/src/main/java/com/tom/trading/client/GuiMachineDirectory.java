@@ -37,7 +37,7 @@ public final class GuiMachineDirectory extends GuiScreen {
     private static final int SEARCH = -1, LIST = -2;
     private static final int PREVIOUS = 1, NEXT = 2, REFRESH = 3, DONE = 4, TAB_ALL = 5, TAB_ECONOMY = 6, HELP = 7,
             HELP_DONE = 8, HELP_PREVIOUS = 9, HELP_NEXT = 10, TAB_FAVORITES = 11, TAB_MINE = 12, SCOPE = 13, SORT = 14,
-            OPEN = 15, FAVORITE = 16;
+            OPEN = 15, FAVORITE = 16, MAP = 17;
     private static final int STAR_COLOR = 0xFFD66B, OWNER_COLOR = 0xA9C6D6, RECEIVE_COLOR = 0x9FD98A, PROBLEM_COLOR = 0xE08A7A;
     private static INetHandler lastSendConnection;
     private static long nextAllowedSend;
@@ -52,7 +52,7 @@ public final class GuiMachineDirectory extends GuiScreen {
     /** Last listing, shown dimmed and without interaction while its replacement is on the way. */
     private DirectoryPage previousPage;
     private DirectoryPage.Row previousSelection;
-    private FlatButton previous, next, refresh, open, favorite, scope, sort;
+    private FlatButton previous, next, refresh, open, favorite, map, scope, sort;
     private final Map<DirectoryTab, FlatButton> tabs = new EnumMap<>(DirectoryTab.class);
     private final DirectoryTab initialTab;
     private final DirectoryClientState.Bookmark returnBookmark;
@@ -60,7 +60,7 @@ public final class GuiMachineDirectory extends GuiScreen {
     private final ItemFilter initialItem;
     private final String initialItemName;
     private int focus = SEARCH, detailPage, scroll, thumbGrab = -1;
-    private boolean details;
+    private boolean details, openingMap;
     private List<String> cachedDetails;
     private String cachedFeedback;
     private DirectoryPage cachedDetailsPage;
@@ -150,6 +150,7 @@ public final class GuiMachineDirectory extends GuiScreen {
         }
         Keyboard.enableRepeatEvents(true);
         layout = new DirectoryLayout(width, height);
+        if (search != null) search.setFocused(false);
         search = new GuiTextField(0, fontRenderer, layout.innerLeft + 18, layout.searchY + 4, layout.searchWidth - 34, 10);
         search.setEnableBackgroundDrawing(false); search.setTextColor(FlatButton.TEXT);
         search.setMaxStringLength(128); search.setValidator(DirectoryText::valid); search.setText(state.search());
@@ -169,13 +170,15 @@ public final class GuiMachineDirectory extends GuiScreen {
         int refreshWidth = Math.max(40, fontRenderer.getStringWidth(tr("refresh")) + 12);
         int closeX = right - closeWidth, refreshX = closeX - DirectoryLayout.GAP - refreshWidth;
         if (layout.detailsVisible) {
-            int y = layout.listBottom - DirectoryLayout.GAP - DirectoryLayout.CONTROL, x = layout.detailsLeft + DirectoryLayout.GAP;
-            int inner = layout.detailsWidth - 2 * DirectoryLayout.GAP;
-            open = add(OPEN, x, y, inner - DirectoryLayout.CONTROL - DirectoryLayout.GAP, tr("open"), FlatButton.Style.PRIMARY);
-            favorite = add(FAVORITE, x + inner - DirectoryLayout.CONTROL, y, DirectoryLayout.CONTROL, "", FlatButton.Style.NORMAL);
+            int y = layout.listBottom - DirectoryLayout.GAP - DirectoryLayout.CONTROL;
+            boolean pin = MapWaypoints.available();
+            int width = layout.openWidth(pin);
+            open = add(OPEN, layout.openX(), y, width, pin ? fit(tr("open"), width - 4) : tr("open"), FlatButton.Style.PRIMARY);
+            map = pin ? add(MAP, layout.mapX(), y, DirectoryLayout.CONTROL, "", FlatButton.Style.NORMAL) : null;
+            favorite = add(FAVORITE, layout.favoriteX(), y, DirectoryLayout.CONTROL, "", FlatButton.Style.NORMAL);
         } else {
             open = add(OPEN, refreshX - DirectoryLayout.GAP - openWidth, layout.footerY, openWidth, tr("open"), FlatButton.Style.PRIMARY);
-            favorite = null;
+            favorite = map = null;
         }
         previous = add(PREVIOUS, layout.innerLeft, layout.footerY, DirectoryLayout.CONTROL, "<", FlatButton.Style.NORMAL);
         next = add(NEXT, layout.innerLeft + DirectoryLayout.CONTROL + 2, layout.footerY, DirectoryLayout.CONTROL, ">", FlatButton.Style.NORMAL);
@@ -257,6 +260,7 @@ public final class GuiMachineDirectory extends GuiScreen {
         refresh.enabled = !state.waiting() && !opening.waiting();
         open.enabled = interactive() && selected != null && !unavailable(selected);
         if (favorite != null) favorite.enabled = interactive() && selected != null && canFavorite(selected);
+        if (map != null) map.enabled = canMap(selected);
         scope.enabled = sort.enabled = changeable;
         scope.displayString = fit(tr("scope." + lower(state.scope())), scope.width - 8);
         sort.displayString = fit(tr("sort." + lower(state.sort())), sort.width - 8);
@@ -264,7 +268,7 @@ public final class GuiMachineDirectory extends GuiScreen {
         layoutTabs(changeable);
         for (GuiButton button : buttonList) {
             boolean help = button.id >= HELP_DONE && button.id <= HELP_NEXT;
-            button.visible = details == help;
+            button.visible = details == help && (button.id != MAP || map != null);
             if (button.id == HELP_PREVIOUS) button.enabled = detailPage > 0;
             if (button.id == HELP_NEXT) button.enabled = details && detailPage + 1 < detailPages();
             ((FlatButton) button).focused = button.id == focus;
@@ -309,6 +313,7 @@ public final class GuiMachineDirectory extends GuiScreen {
             case DONE: mc.displayGuiScreen(null); return;
             case OPEN: openSelected(); return;
             case FAVORITE: changeFavorite(state.selected()); return;
+            case MAP: addWaypoint(); return;
             case PREVIOUS: state.turnPage(-1, now); break;
             case NEXT: state.turnPage(1, now); break;
             case REFRESH: state.refresh(now); break;
@@ -347,6 +352,27 @@ public final class GuiMachineDirectory extends GuiScreen {
         RemoteOpenRequest request = opening.begin(renderedPage, row, System.nanoTime());
         if (request != null) { openStatus = "open_hint"; RemoteNetwork.request(request); updateButtons(); }
     }
+    private boolean canMap(DirectoryPage.Row row) {
+        return interactive() && row != null && row.state != DirectoryPage.State.REMOVED_DIMENSION && MapWaypoints.available();
+    }
+    private void addWaypoint() {
+        DirectoryPage.Row row = state.selected();
+        if (!canMap(row)) return;
+        openingMap = true;
+        openStatus = "open_hint";
+        try {
+            MapWaypoints.open(row.entry.name, I18n.format("tile.toms_trading_network.vending_machine.name"), row.entry.address);
+        } finally { openingMap = false; }
+        if (mc.currentScreen == this) openStatus = "open_map_failed";
+        if (!MapWaypoints.available()) {
+            cachedDetails = null;
+            if (map != null) {
+                map.enabled = false; map = null;
+                open.width = layout.openWidth(false); open.displayString = tr("open");
+            }
+            setFocus(LIST); updateButtons();
+        }
+    }
     private void changeFavorite(DirectoryPage.Row row) {
         if (opening.waiting() || renderedPage == null || row == null || !canFavorite(row)) return;
         if (state.changeFavorite(renderedPage, row, scroll, System.nanoTime())) {
@@ -377,11 +403,14 @@ public final class GuiMachineDirectory extends GuiScreen {
         if (opening.waiting()) return;
         if (search == null) return;
         if (isCtrlKeyDown() && keyCode == Keyboard.KEY_F) { setFocus(SEARCH); updateButtons(); return; }
-        // List keys also work after a mouse click on a tab or button. Home, End and F still belong to the search field.
+        // After a button click, Home, End, F and M return to the list. Search keeps these keys while typing.
+        boolean mapKey = keyCode == Keyboard.KEY_M && MapWaypoints.available();
         if (keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_DOWN || keyCode == Keyboard.KEY_PRIOR || keyCode == Keyboard.KEY_NEXT
-                || (focus != SEARCH && (keyCode == Keyboard.KEY_HOME || keyCode == Keyboard.KEY_END || keyCode == Keyboard.KEY_F))) setFocus(LIST);
+                || (focus != SEARCH && (keyCode == Keyboard.KEY_HOME || keyCode == Keyboard.KEY_END || keyCode == Keyboard.KEY_F || mapKey)))
+            setFocus(LIST);
         if (focus == LIST) {
             if (keyCode == Keyboard.KEY_F && !Keyboard.isRepeatEvent()) { changeFavorite(state.selected()); return; }
+            if (mapKey && !Keyboard.isRepeatEvent()) { addWaypoint(); return; }
             boolean moved = false;
             if (keyCode == Keyboard.KEY_UP) moved = state.moveSelection(-1);
             if (keyCode == Keyboard.KEY_DOWN) moved = state.moveSelection(1);
@@ -477,7 +506,10 @@ public final class GuiMachineDirectory extends GuiScreen {
         }
     }
     @Override public void onGuiClosed() {
+        if (search != null) search.setFocused(false);
         Keyboard.enableRepeatEvents(false);
+        // Xaero can return to this same screen. No directory or trade request is pending here.
+        if (openingMap) { super.onGuiClosed(); return; }
         RemoteOpenRequest cancelled = opening.close();
         if (cancelled != null && mc.getConnection() == connection) RemoteNetwork.cancel(cancelled);
         if (state != null) state.close();
@@ -503,6 +535,7 @@ public final class GuiMachineDirectory extends GuiScreen {
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
         if (details) return;
+        if (map != null) icon(40, 9, 11, map.x + 4, map.y + 2, FlatButton.FOCUS, map.enabled ? 1 : 0.4f);
         if (favorite != null) {
             DirectoryPage.Row selected = viewSelection();
             drawStar(selected != null && selected.favorite, favorite.x + 4, favorite.y + 3, favorite.enabled ? 1 : 0.4f);
@@ -725,6 +758,7 @@ public final class GuiMachineDirectory extends GuiScreen {
             return name.equals(tab.getValue().displayString) ? Collections.emptyList() : fontRenderer.listFormattedStringToWidth(name, width);
         }
         String key = over(scope, mouseX, mouseY) ? "scope_help" : over(sort, mouseX, mouseY) ? "sort_help"
+                : over(map, mouseX, mouseY) ? "map_help"
                 : over(favorite, mouseX, mouseY) && favorite.enabled ? state.selected().favorite ? "favorite_remove" : "favorite_add" : null;
         if (key != null) return fontRenderer.listFormattedStringToWidth(tr(key), width);
         List<String> lines = new ArrayList<>();
@@ -784,6 +818,7 @@ public final class GuiMachineDirectory extends GuiScreen {
         text.add(tr("keyboard_help")); text.add(tr("search_help"));
         text.add(tr("item_help", ItemLookupKeybind.keyName())); text.add(tr("scope_help")); text.add(tr("sort_help"));
         text.add(tr("favorites_help"));
+        if (MapWaypoints.available()) text.add("M - " + tr("map_help"));
         text.add(tr("tab.shared_name", tabName(DirectoryTab.ECONOMY)));
         if (state.page() != null) text.add(tr(state.page().backfillComplete ? "coverage_snapshot" : "coverage_incomplete"));
         List<String> wrapped = new ArrayList<>();

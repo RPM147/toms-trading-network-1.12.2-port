@@ -29,12 +29,19 @@ commit them. Put them in `Forge-1.12.2/deps/remote-api/` (ignored by Git), or pa
 |---|---|
 | `minecolonies-1.12.2-0.11.841-BETA-universal.jar` | `bd90043864e31edb6963da62ba46f7aa175c35565a6400599f379594c4a472d0` |
 | `ElectroblobsWizardry-4.3.19.jar` | `8a7f94dbccac622febff5111f3b3c2ba439e1d2b2c743f2a5c31fdfcd92d241c` |
+| `InventoryTweaks-1.63.jar` | `ef2fdcb59f9a766ee5c3c4c514c78f0a9e35b3d6bf02c17051b7dd4e94efdf7a` |
+| `MouseTweaks-2.10-mc1.12.2.jar` | `77969c0e7f76c078ebb7004642e86746d57f47b7a46237fcb1c06d4a55679448` |
 
-Official project pages: [MineColonies](https://www.curseforge.com/minecraft/mc-mods/minecolonies)
-and [Electroblob's Wizardry](https://www.curseforge.com/minecraft/mc-mods/electroblobs-wizardry).
+Official project pages: [MineColonies](https://www.curseforge.com/minecraft/mc-mods/minecolonies),
+[Electroblob's Wizardry](https://www.curseforge.com/minecraft/mc-mods/electroblobs-wizardry),
+[Inventory Tweaks](https://www.curseforge.com/minecraft/mc-mods/inventory-tweaks)
+and [Mouse Tweaks](https://www.curseforge.com/minecraft/mc-mods/mouse-tweaks).
 Use the exact historical files, not the latest releases. MineColonies reports
 `1.12.2-0.11.841-ALPHA` internally despite the BETA filename. Do not bypass the hash
 check by renaming a different binary or changing the pin without reviewing its API.
+
+The slot tests also use Inventory Tweaks. FTB Utilities and Xaero's Minimap are
+resolved by reflection and require no build inputs.
 
 JEI `4.16.5.1030:api` and The One Probe file `2667280` / `1.4.28` resolve through
 the repositories in `build.gradle`. These APIs are not bundled either.

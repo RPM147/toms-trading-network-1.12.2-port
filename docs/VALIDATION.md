@@ -1,5 +1,19 @@
 # Validation scope and source preparation
 
+## Port.23 — 2026-12-30
+
+All 362 automated tests passed with Java 8 on Windows. New tests cover the FTB Utilities claim decision and its failure cases, the slot groups given to Inventory Tweaks, the earnings slots reported to Mouse Tweaks, waypoint names and coordinates, and the directory's button layout. The packaged JAR passed `verifyReleaseArtifact`.
+
+The packaged JAR was run in a Forge 14.23.5.2859 client with a temporary singleplayer world, driven by a script:
+
+- **Inventory Tweaks 1.63:** sorting worked in the configuration, trade and remote trade screens, with stack limits of 64 and 1024 (StackUp). Earnings did not move and item totals stayed the same. Shortcuts did nothing behind the quantity popup and worked again after it closed.
+- **Mouse Tweaks 2.10:** one wheel step over earnings moved the whole stack, with nothing left on the cursor or dropped. Right-button dragging still placed one item per slot.
+- **Xaero's Minimap:** the pin and **M** opened the editor for Overworld and Nether machines, and a confirmed waypoint had the right coordinates.
+- **Speedy Hopper Mk3** filled the stock and emptied the earnings.
+- Without optional mods, the client started, opened the machine, trade and directory screens without errors, and showed no pin.
+
+No purchase was made in these runs. FTB Utilities was not run; its check was tested only against stand-in classes. A dedicated server and several players are not tested yet.
+
 ## Port.22 — 2026-12-26
 
 All 343 automated tests passed with Java 8 on Windows. New tests cover item and Ore Dictionary group matching, search scopes, cached results with and without items, Turkish names, items that share an identity, overly broad searches, waiting for names, returning from a trade, and the size and rejection of request packets. The packaged JAR passed `verifyReleaseArtifact`.

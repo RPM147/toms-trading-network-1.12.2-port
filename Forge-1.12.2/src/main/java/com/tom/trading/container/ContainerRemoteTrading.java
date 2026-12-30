@@ -1,9 +1,13 @@
 package com.tom.trading.container;
 
+import com.tom.trading.compat.invtweaks.MachineSections;
 import com.tom.trading.network.RemoteNetwork;
 import com.tom.trading.remote.RemoteContext;
 import com.tom.trading.remote.RemoteSession;
 import com.tom.trading.trade.TradeRequestLedger;
+import invtweaks.api.container.ContainerSection;
+import invtweaks.api.container.ContainerSectionCallback;
+import invtweaks.api.container.InventoryContainer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.ClickType;
@@ -12,8 +16,11 @@ import net.minecraft.inventory.IContainerListener;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import java.util.List;
+import java.util.Map;
 
 /** Exactly 36 player slots. No target TileEntity is needed or constructed on the client. */
+@InventoryContainer(showOptions = false)
 public final class ContainerRemoteTrading extends Container {
     public final RemoteContext context;
     private final EntityPlayer viewer;
@@ -33,6 +40,9 @@ public final class ContainerRemoteTrading extends Container {
             addSlotToContainer(new Slot(player.inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
         for (int col = 0; col < 9; col++) addSlotToContainer(new Slot(player.inventory, col, 8 + col * 18, 142));
     }
+    @ContainerSectionCallback
+    public Map<ContainerSection, List<Slot>> sections() { return MachineSections.player(inventorySlots); }
+
     @Override public boolean canInteractWith(EntityPlayer player) {
         return player == viewer && player.isEntityAlive() && !player.isSpectator() && player.dimension == context.playerDimension
                 && (player.world.isRemote || (serverSession != null && serverSession.current()));

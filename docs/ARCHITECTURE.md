@@ -42,7 +42,16 @@ third-party mod combination. Gameplay remains server-authoritative.
   not remote machine inventory/configuration slots.
 - Remote access evaluates actual target/player state. MineColonies and Wizardry
   adapters are version-guarded; unknown policy is unavailable, not a grant.
+  FTB Utilities resolves its public API once without pinning a build. Active
+  claims use the target dimension, position and block. A claimed machine needs
+  block interaction permission or the required team status. Resolution and
+  query failures block remote access.
   Other protection systems need independent review; universal claim support is not claimed.
+- Inventory Tweaks reads runtime annotations. Trade callbacks expose only player
+  slots. Configuration adds sale stock and omits earnings slots 8–15. While the
+  popup is open, only an empty inventory section remains for the sort key.
+- The client passes a sanitized name and the recorded address to Xaero's
+  waypoint editor by reflection. Xaero handles confirmation and persistence.
 
 ## Bounded loading and lifecycle
 

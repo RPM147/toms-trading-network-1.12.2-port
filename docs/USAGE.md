@@ -312,5 +312,15 @@ Chat receipts and the separate transaction log can be enabled independently.
 
 Use the server-side `RemoteSettings` configuration for remote-trading controls.
 Changing settings is an administrator operation; client settings cannot grant
-trade authority. Optional integration support is version-specific; consult
-the [README](../README.md) rather than assuming every claim mod is supported.
+trade authority. See the [README](../README.md) for supported protection mods.
+
+- **FTB Utilities** checks remote access against the claim at the machine, even
+  across dimensions. A block interaction permission or the required team status
+  allows access under that claim. Other protection checks still apply.
+- **Inventory Tweaks 1.63** can sort your inventory on both trade screens. In
+  configuration, use its sorting shortcut over sale stock. Earnings are excluded.
+- **Mouse Tweaks 2.10** treats earnings as output slots and pauses while the configuration popup is open.
+- **Xaero's Minimap** can add a waypoint for the selected machine. Click the pin
+  beside **Open trade** or press **M** with the list focused. On narrow screens
+  use **M**. Review the name and coordinates in Xaero's editor and confirm to
+  save, or cancel to leave the map unchanged.

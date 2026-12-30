@@ -33,6 +33,10 @@ public final class DirectoryLayout {
     }
     /** Width available to row contents, always leaving room for the scroll bar. */
     public int rowWidth() { return listWidth - SCROLLBAR - 2; }
+    public int openX() { return detailsLeft + GAP; }
+    public int favoriteX() { return detailsLeft + detailsWidth - GAP - CONTROL; }
+    public int mapX() { return favoriteX() - GAP - CONTROL; }
+    public int openWidth(boolean map) { return (map ? mapX() : favoriteX()) - GAP - openX(); }
     public int listHeight() { return listBottom - listTop; }
     public int maxScroll(int rows) { return Math.max(0, rows * DirectoryPreviewLayout.ROW_HEIGHT - listHeight()); }
     public int clampScroll(int scroll, int rows) { return Math.max(0, Math.min(maxScroll(rows), scroll)); }

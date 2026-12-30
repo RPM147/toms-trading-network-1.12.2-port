@@ -1,6 +1,7 @@
 package com.tom.trading.remote;
 
 import com.tom.trading.BuildInfo;
+import com.tom.trading.compat.remote.FtbUtilitiesAccess;
 import com.tom.trading.tile.TileVendingMachine;
 import com.tom.trading.trade.TradeResultCode;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -21,12 +22,13 @@ public final class RemoteAccess implements RemoteProtection {
         // This exact BETA-named JAR identifies itself as ALPHA in both @Mod and mcmod.info.
         optional("minecolonies", "1.12.2-0.11.841-ALPHA", Colonies::create);
         optional("ebwizardry", "4.3.19", Wizardry::create);
+        optional("ftbutilities", null, FtbUtilitiesAccess::new);
     }
     private void optional(String mod, String version, Supplier<RemoteProtection> factory) {
         ModContainer loaded = Loader.instance().getIndexedModList().get(mod);
         if (loaded == null) return;
         try {
-            if (version.equals(loaded.getVersion())) { policies.add(factory.get()); return; }
+            if (version == null || version.equals(loaded.getVersion())) { policies.add(factory.get()); return; }
         } catch (RuntimeException | LinkageError ex) {
             LogManager.getLogger(BuildInfo.MOD_ID).error("Remote protection adapter could not initialize: {}", mod, ex);
             policies.add((player, target) -> TradeResultCode.PROTECTION_ADAPTER_ERROR);

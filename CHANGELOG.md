@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4-port.23 — Claims, inventory sorting and waypoints (2026-12-30)
+
+- Remote trading now respects FTB Utilities claims. The server checks block interaction rights in the machine's dimension.
+- Inventory Tweaks can sort player inventories in both trade screens and sale stock in the configuration screen. Earnings stay out of sorting.
+- Fixed Mouse Tweaks leaving part of an earnings stack on the cursor when scrolling to collect it.
+- Select a directory row and press **M** or click the pin to open Xaero's Minimap waypoint editor. Confirm there to save.
+- Packet and save formats are unchanged. Clients and servers still need the same port version.
+
 ## 0.3.4-port.22 — Item lookup and search in your language (2026-12-26)
 
 - Press **Ctrl+G** with the mouse on an item in an inventory to list the machines that sell it. With JEI installed this also works in its item list, bookmarks and recipes. The key can be changed in Controls.

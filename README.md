@@ -11,7 +11,7 @@ Maintained by [RPM147](https://github.com/RPM147). Canonical source:
 
 ## Status
 
-Current release (2026-12-26): [0.3.4-port.22 on GitHub Releases](https://github.com/RPM147/toms-trading-network-1.12.2-port/releases/tag/v0.3.4-port.22).
+Current release (2026-12-30): [0.3.4-port.23 on GitHub Releases](https://github.com/RPM147/toms-trading-network-1.12.2-port/releases/tag/v0.3.4-port.23).
 Download the release JAR, not the source ZIP. This is not a CurseForge or Modrinth approval. The maintainer
 reports 5–6 hours of multiplayer use with friends of the pre-port.13 build. This is
 user-reported experience, not a runtime test of the new package. Automated and
@@ -29,6 +29,7 @@ manual verification have different scopes; see [validation](docs/VALIDATION.md).
 - A **My machines** tab, and machine counts on every tab.
 - Item search in your own game language, and **Ctrl+G** on an item in an inventory or in JEI to find machines that sell it.
 - Remote trade-only access with bounded temporary chunk loading and live target checks.
+- Optional FTB Utilities claim checks, Inventory Tweaks sorting and Xaero's Minimap waypoints.
 - Optional public chat receipts for successful trades.
 - Rotating server transaction logs with actual paid/delivered quantities, independent of chat.
 - Opt-in machine ledgers: Shift-right-click your machine with a blank Book and
@@ -99,7 +100,8 @@ a safe rollback: restore a consistent whole-world backup instead.
 
 Optional integrations are not required runtime dependencies. Protection adapters
 were implemented against MineColonies **1.12.2-0.11.841-ALPHA** (distributed in a
-BETA-named JAR) and Electroblob's Wizardry **4.3.19**. Unsupported or unverifiable
+BETA-named JAR) and Electroblob's Wizardry **4.3.19**. FTB Utilities support checks
+for the required claim and team API members at runtime. Unsupported or unverifiable
 protection cannot silently authorize remote access. Other versions and arbitrary
 claim mods are not universally certified. See [architecture](docs/ARCHITECTURE.md).
 

@@ -18,7 +18,7 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle'
 
-version = '0.3.4-port.22'
+version = '0.3.4-port.23'
 group = 'com.tom.trading'
 archivesBaseName = 'toms_trading_network-1.12.2'
 
@@ -102,10 +102,13 @@ configurations.configureEach {
     resolutionStrategy.force 'net.minecraftforge:legacydev:0.2.3.1'
 }
 
-// Source-reviewed optional policy APIs. Read-only local inputs, never runtime dependencies.
+// Optional integration APIs. Read-only local inputs, never gameplay dependencies.
 // Override with -PremoteApiModsDir=<folder> on another development machine.
 def remoteApiModsDir = file(findProperty('remoteApiModsDir') ?: 'deps/remote-api')
+def mouseTweaksJar = 'MouseTweaks-2.10-mc1.12.2.jar'
 def remoteApiJars = [
+        (mouseTweaksJar): '77969c0e7f76c078ebb7004642e86746d57f47b7a46237fcb1c06d4a55679448',
+        'InventoryTweaks-1.63.jar': 'ef2fdcb59f9a766ee5c3c4c514c78f0a9e35b3d6bf02c17051b7dd4e94efdf7a',
         'minecolonies-1.12.2-0.11.841-BETA-universal.jar': 'bd90043864e31edb6963da62ba46f7aa175c35565a6400599f379594c4a472d0',
         'ElectroblobsWizardry-4.3.19.jar': '8a7f94dbccac622febff5111f3b3c2ba439e1d2b2c743f2a5c31fdfcd92d241c'
 ]
@@ -114,27 +117,37 @@ tasks.register('verifyRemotePolicyApis') {
     doLast {
         remoteApiJars.each { name, expected ->
             File input = new File(remoteApiModsDir, name)
-            if (!input.isFile()) throw new GradleException("Missing compile-only policy API: ${input}. Set -PremoteApiModsDir.")
+            if (!input.isFile()) throw new GradleException("Missing compile-only integration API: ${input}. Set -PremoteApiModsDir.")
             MessageDigest digest = MessageDigest.getInstance('SHA-256')
             input.withInputStream { stream ->
                 byte[] buffer = new byte[8192]
                 for (int read = stream.read(buffer); read != -1; read = stream.read(buffer)) digest.update(buffer, 0, read)
             }
             String actual = digest.digest().collect { String.format('%02x', it & 0xff) }.join()
-            if (actual != expected) throw new GradleException("Unreviewed policy API JAR: ${name}")
+            if (actual != expected) throw new GradleException("Unreviewed integration API JAR: ${name}")
         }
     }
 }
 compileJava.dependsOn tasks.named('verifyRemotePolicyApis')
 
+// Mouse Tweaks ships its interface with obfuscated Container and Slot descriptors.
+def mouseTweaksApi = tasks.register('mapMouseTweaksApi', net.minecraftforge.gradle.userdev.tasks.RenameJar) {
+    dependsOn 'verifyRemotePolicyApis', 'extractSrg'
+    input(new File(remoteApiModsDir, mouseTweaksJar))
+    mappings { tasks.getByName('extractSrg').outputs.files.singleFile }
+    output(file("$buildDir/mapMouseTweaksApi/output.jar"))
+}
+
 dependencies {
     minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2859'
     legacyForgeSources 'net.minecraftforge:forge:1.12.2-14.23.5.2859_mapped_stable_39-1.12:sources'
     testImplementation 'junit:junit:4.13.2'
-    // API use only. Neither optional mod is on the runtime or packaged classpath.
+    testImplementation files(new File(remoteApiModsDir, 'InventoryTweaks-1.63.jar'))
+    // Optional APIs stay off the game runtime and packaged classpath.
     compileOnly('mezz.jei:jei_1.12.2:4.16.5.1030:api') { transitive = false }
     compileOnly('curse.maven:the-one-probe-245211:2667280') { transitive = false }
-    compileOnly files(remoteApiJars.keySet().collect { new File(remoteApiModsDir, it) })
+    compileOnly files((remoteApiJars.keySet() - mouseTweaksJar).collect { new File(remoteApiModsDir, it) })
+    compileOnly files(mouseTweaksApi)
 }
 
 tasks.register('prepareLegacyForgeRuntime') {
@@ -363,6 +376,9 @@ tasks.register('verifyReleaseArtifact') {
                 'com/tom/trading/remote/ChunkLoadBudget.class',
                 'com/tom/trading/remote/ProtectionCoverage$Bounds.class',
                 'com/tom/trading/remote/RemoteAccess.class',
+                'com/tom/trading/compat/remote/FtbUtilitiesAccess.class',
+                'com/tom/trading/compat/invtweaks/MachineSections.class',
+                'com/tom/trading/client/MapWaypoints.class',
                 'com/tom/trading/remote/RemoteSettings.class',
                 'com/tom/trading/trade/RotatingTradeLog.class',
                 'com/tom/trading/trade/TradeBookEntry.class',
@@ -403,6 +419,10 @@ tasks.register('verifyReleaseArtifact') {
                 'mcjty/theoneprobe/',
                 'pl/asie/stackup/',
                 'com/minecolonies/',
+                'com/feed_the_beast/',
+                'invtweaks/',
+                'yalter/',
+                'xaero/',
                 'electroblob/wizardry/'
         ]
 

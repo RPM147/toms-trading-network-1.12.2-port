@@ -33,6 +33,19 @@ public class DirectoryLayoutTest {
         assertTrue(new DirectoryLayout(480, 270).detailsVisible);
         assertFalse(new DirectoryLayout(427, 240).detailsVisible);
     }
+    @Test public void pinTakesOneControlAndGapFromOpenAtEveryPanelWidth() {
+        assertEquals(150, new DirectoryLayout(474, 270).detailsWidth);
+        for (int width = 474; width <= 716; width++) {
+            DirectoryLayout l = new DirectoryLayout(width, 270);
+            assertTrue(l.detailsVisible);
+            assertEquals(l.detailsLeft + 4, l.openX());
+            assertTrue(l.openWidth(true) >= 102);
+            assertEquals(l.mapX(), l.openX() + l.openWidth(true) + 4);
+            assertEquals(l.favoriteX(), l.mapX() + 16 + 4);
+            assertEquals(l.detailsLeft + l.detailsWidth - 4, l.favoriteX() + 16);
+            assertEquals(l.favoriteX(), l.openX() + l.openWidth(false) + 4);
+        }
+    }
     @Test public void rowsAreHitOnlyWhereTheyAreDrawn() {
         DirectoryLayout l = new DirectoryLayout(640, 360);
         int x = l.innerLeft + 5;

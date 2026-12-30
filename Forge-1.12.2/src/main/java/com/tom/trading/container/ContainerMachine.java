@@ -40,6 +40,10 @@ public abstract class ContainerMachine extends Container {
         session = viewer.world.isRemote ? 0 : SESSIONS.incrementAndGet();
     }
 
+    public static boolean isEarningsSlot(boolean configuration, int slotNumber) {
+        return configuration && slotNumber >= 8 && slotNumber < 16;
+    }
+
     protected void addPlayerSlots(int top, int hotbar) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
